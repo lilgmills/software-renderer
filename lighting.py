@@ -1,0 +1,28 @@
+from color import Color
+from normals import normal
+from math import sqrt
+
+class Lighting:
+    def __init__(self, baseColor=(173,22,152)):
+        self.baseColor = Color(*baseColor)
+        self.diffuseLightDirection = (sqrt(3)/3,sqrt(3)/3,sqrt(3)/3)
+        self.diffuseLightColor = Color(235,176,226)
+        
+    def interpolateColors(self, color1, color2, t):
+        if(t < 0):
+            raise ValueError("t parameter cannot be outside range 0-1: (t={})".format(t))
+        if(t > 1):
+            raise ValueError("t parameter cannot be outside range 0-1: (t={})".format(t))
+        r1, r2 = color1.r, color2.r
+        g1, g2 = color1.g, color2.g
+        b1, b2 = color1.b, color2.b
+        
+        r = r1 + t*(r2-r1)
+        g = g1 + t*(g2-g1)
+        b = b1 + t*(b2-b1)
+        return Color(r, g, b)
+    
+    
+    def diffuseLightIntensity(self, normal, lightDirection):
+        dotProduct = sum(u*v for u, v in zip(normal, lightDirection))
+        return dotProduct

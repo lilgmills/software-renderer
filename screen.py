@@ -1,7 +1,7 @@
 import tkinter as tk
 
 class Viewport:
-    def __init__(self, W=640, H=360):
+    def __init__(self, W=320, H=180):
         self.W = W
         self.H = H
         
@@ -20,3 +20,9 @@ class Viewport:
         
     def line(self, x1, y1, x2, y2, lineColor="#AD1698"):
         self.canvas.create_line(x1, self.H-y1, x2, self.H-y2, fill=lineColor)
+        
+    def tri(self, v1, v2, v3, faceColor="#AD1698"):
+        v1 = [v1[0], self.H - v1[1]]
+        v2 = [v2[0], self.H - v2[1]]
+        v3 = [v3[0], self.H - v3[1]]
+        self.canvas.create_polygon(*v1, *v2, *v3, fill=faceColor)

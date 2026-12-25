@@ -1,6 +1,8 @@
 from math import pi as PI, cos, sin, acos
 from quaternion import Quaternion, qMult, invConjugation, conjugation
 from screen import Viewport
+from lighting import Lighting
+from normals import normal
 
 class Renderer:
     def __init__(self, camera, *models):
@@ -8,13 +10,50 @@ class Renderer:
         self.models = models
         self.screen = Viewport()
         
+        self.lighting = Lighting()
+        
         self.viewModels = None
         self.clipModels = None
         self.ndcModels = None
         self.screenModels = None
         
+        self.normals = None
+        
         self.screen.canvas.bind("<KeyPress>", self.on_key_press)
+        self.render()
+        self.screen.window.mainloop()
+            
+    def render(self):
+        self.screen.canvas.delete("all")
+        self.convertToViewSpace()
+        
+        self.saveNormals()
+        
+        self.convertToClipSpace()
+        self.convertToNDC()
+        screenModels = self.convertToScreen()
+        
 
+        for model in screenModels:
+            for faceIdx, face in enumerate(model["faces"]):
+                idx1 = face[0] - 1
+                idx2 = face[1] - 1
+                idx3 = face[2] - 1
+                
+                vertex1 = model["vertices"][idx1]
+                vertex2 = model["vertices"][idx2]
+                vertex3 = model["vertices"][idx3]
+                
+                t = self.lighting.diffuseLightIntensity(self.normals[faceIdx], self.lighting.diffuseLightDirection)
+                
+                if(t < 0): surfaceColor = self.lighting.baseColor
+                else: surfaceColor = self.lighting.interpolateColors(self.lighting.baseColor, self.lighting.diffuseLightColor, t)
+
+                self.screen.tri(vertex1, vertex2, vertex3, faceColor=surfaceColor.x)
+    
+        self.screen.canvas.after(16, self.render)
+    
+        
     def on_key_press(self, event):
         speed = .5
         rotation = .025
@@ -162,6 +201,19 @@ class Renderer:
         
         return (xScreen, yScreen)
     
+    def saveNormals(self):
+        self.normals = []
+        for m in self.viewModels:
+            for face in m["faces"]:
+                i1 = face[0] - 1
+                i2 = face[1] - 1
+                i3 = face[2] - 1
+                
+                v1 = m["vertices"][i1]
+                v2 = m["vertices"][i2]
+                v3 = m["vertices"][i3]
+                
+                self.normals.append(normal(v1, v2, v3))
         
         
         
