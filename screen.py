@@ -1,7 +1,7 @@
 import tkinter as tk
 
 class Viewport:
-    def __init__(self, W=320, H=180):
+    def __init__(self, W=1280, H=720):
         self.W = W
         self.H = H
         

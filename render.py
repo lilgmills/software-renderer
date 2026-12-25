@@ -17,7 +17,8 @@ class Renderer:
         self.ndcModels = None
         self.screenModels = None
         
-        self.normals = None
+        self.modelNormals = None
+        self.modelCulledNormals = []
         
         self.screen.canvas.bind("<KeyPress>", self.on_key_press)
         self.render()
@@ -25,16 +26,16 @@ class Renderer:
             
     def render(self):
         self.screen.canvas.delete("all")
-        self.convertToViewSpace()
+        self.viewModels = self.convertToViewSpace(self.models, saveNormals=True)
         
-        self.saveNormals()
+        self.culledModels = self.cullBackFaces(self.viewModels, self.modelNormals, self.camera.direction())
         
-        self.convertToClipSpace()
-        self.convertToNDC()
-        screenModels = self.convertToScreen()
+        self.clipModels = self.convertToClipSpace(self.culledModels)
+        self.ndcModels = self.convertToNDC(self.clipModels)
+        self.screenModels = self.convertToScreen(self.ndcModels)
         
-
-        for model in screenModels:
+        # put this in a function
+        for modelIdx, model in enumerate(self.screenModels):
             for faceIdx, face in enumerate(model["faces"]):
                 idx1 = face[0] - 1
                 idx2 = face[1] - 1
@@ -44,7 +45,8 @@ class Renderer:
                 vertex2 = model["vertices"][idx2]
                 vertex3 = model["vertices"][idx3]
                 
-                t = self.lighting.diffuseLightIntensity(self.normals[faceIdx], self.lighting.diffuseLightDirection)
+                normals = self.modelNormals[modelIdx]
+                t = self.lighting.diffuseLightIntensity(normals[faceIdx], self.lighting.diffuseLightDirection)
                 
                 if(t < 0): surfaceColor = self.lighting.baseColor
                 else: surfaceColor = self.lighting.interpolateColors(self.lighting.baseColor, self.lighting.diffuseLightColor, t)
@@ -58,22 +60,16 @@ class Renderer:
         speed = .5
         rotation = .025
         if event.char == "w":
-            baseForward = Quaternion(0,0,0,-1)
-            w = self.camera.orientation["w"]
-            ux = self.camera.orientation["ux"]
-            uy = self.camera.orientation["uy"]
-            uz = self.camera.orientation["uz"]
-            direction = conjugation(baseForward, Quaternion(w, ux, uy, uz)).asList()
+            baseForward = self.camera.baseForward
+            cameraOrientationQuaternion = self.camera.orientationQuaternion()
+            direction = conjugation(baseForward, cameraOrientationQuaternion).asList()
             self.camera.position["x"] += speed*direction[1]
             self.camera.position["y"] += speed*direction[2]
             self.camera.position["z"] += speed*direction[3]
         elif event.char == "s":
-            baseForward = Quaternion(0,0,0,-1)
-            w = self.camera.orientation["w"]
-            ux = self.camera.orientation["ux"]
-            uy = self.camera.orientation["uy"]
-            uz = self.camera.orientation["uz"]
-            direction = conjugation(baseForward, Quaternion(w, ux, uy, uz)).asList()
+            baseForward = self.camera.baseForward
+            cameraOrientationQuaternion = self.camera.orientationQuaternion()
+            direction = conjugation(baseForward, cameraOrientationQuaternion).asList()
             self.camera.position["x"] -= speed*direction[1]
             self.camera.position["y"] -= speed*direction[2]
             self.camera.position["z"] -= speed*direction[3]
@@ -118,9 +114,11 @@ class Renderer:
             self.camera.orientation["uy"] = newOrientation[2]
             self.camera.orientation["uz"] = newOrientation[3]
             
-    def convertToViewSpace(self):
-        self.viewModels = [self.convertWorldModelToViewSpace(m) for m in self.models]
-        return self.viewModels
+    def convertToViewSpace(self, models, saveNormals=False):
+        viewModels = [self.convertWorldModelToViewSpace(m) for m in models]
+        if(saveNormals):
+            self.modelNormals = self.saveNormals(viewModels)
+        return viewModels
         
     def convertWorldModelToViewSpace(self, model):
         viewModel = {key:value for key, value in model.items()}
@@ -145,9 +143,9 @@ class Renderer:
         quaternionAsTuple = tuple(rotatedCoord.asList()[1:])
         return quaternionAsTuple
     
-    def convertToClipSpace(self):
-        self.clipModels = [self.convertViewModelToClipSpace(m) for m in self.viewModels]
-        return self.clipModels
+    def convertToClipSpace(self, viewModels):
+        clipModels = [self.convertViewModelToClipSpace(m) for m in viewModels]
+        return clipModels
     
     def convertViewModelToClipSpace(self, viewModel):
         clipModel = {key:value for key, value in viewModel.items()}
@@ -169,9 +167,9 @@ class Renderer:
         
         return (xc, yc, zc, wc)
     
-    def convertToNDC(self):
-        self.ndcModels = [self.convertClipModelToNDC(m) for m in self.clipModels]
-        return self.ndcModels
+    def convertToNDC(self, clipModels):
+        ndcModels = [self.convertClipModelToNDC(m) for m in clipModels]
+        return ndcModels
     
     def convertClipModelToNDC(self, clipModel):
         ndcModel = {key:value for key, value in clipModel.items()}
@@ -183,9 +181,9 @@ class Renderer:
         xd, yd, zd, wd = xc/wc, yc/wc, zc/wc, 1/wc
         return (xd, yd, zd, wd)
     
-    def convertToScreen(self):
-        self.screenModels = [self.convertNDCModelToScreen(m) for m in self.ndcModels]
-        return self.screenModels
+    def convertToScreen(self, ndcModels):
+        screenModels = [self.convertNDCModelToScreen(m) for m in ndcModels]
+        return screenModels
     
     def convertNDCModelToScreen(self, ndcModel):
         screenModel = {key:value for key, value in ndcModel.items()}
@@ -201,9 +199,10 @@ class Renderer:
         
         return (xScreen, yScreen)
     
-    def saveNormals(self):
-        self.normals = []
-        for m in self.viewModels:
+    def saveNormals(self, viewModels):
+        modelNormals = []
+        for m in viewModels:
+            normals = []
             for face in m["faces"]:
                 i1 = face[0] - 1
                 i2 = face[1] - 1
@@ -213,7 +212,34 @@ class Renderer:
                 v2 = m["vertices"][i2]
                 v3 = m["vertices"][i3]
                 
-                self.normals.append(normal(v1, v2, v3))
+                normals.append(normal(v1, v2, v3))
+            modelNormals.append(normals)
+        return modelNormals
+                
+    def cullBackFaces(self, viewModels, modelNormals, cameraDirection):
+        culledModels = [self.cullBackFacesForModel(m, modelNormals[modelIdx], cameraDirection)
+                        for modelIdx, m in enumerate(viewModels)]
+        return culledModels
         
         
+    def cullBackFacesForModel(self, model, normals, cameraDirection):
+        culledViewModel = {key:value for key, value in model.items()}
+        survivingNormals = []
+        survivingFaces = []
+        print(culledViewModel)
+        for faceIdx, normal in enumerate(normals):
+            if self.isBackFace(normal, cameraDirection):
+                pass
+            else:
+                face = model["faces"][faceIdx]
+                survivingFaces.append(face)
+                survivingNormals.append(normals[faceIdx])
+        culledViewModel["faces"] = survivingFaces
         
+        self.modelCulledNormals.append(survivingNormals)
+        return culledViewModel
+        
+    
+    def isBackFace(self, normal, cameraDirection): 
+        dotProduct = sum(u*-v for u, v in zip(normal, cameraDirection))
+        return dotProduct <= 0
