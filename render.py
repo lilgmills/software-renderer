@@ -1,0 +1,111 @@
+from math import pi as PI, cos, sin, acos
+from quaternion import Quaternion, qMult, conjugation
+from screen import Viewport
+
+class Renderer:
+    def __init__(self, camera, *models):
+        self.camera = camera
+        self.models = models
+        self.screen = Viewport()
+        
+        self.viewModels = None
+        self.clipModels = None
+        self.ndcModels = None
+        self.screenModels = None
+        
+        self.screen.canvas.bind("<KeyPress>", self.on_key_press)
+            
+    def on_key_press(self, event):
+        print(event)
+        speed = 2
+        if event.char == "w":
+            self.camera.position["z"] -= speed
+        elif event.char == "s":
+            self.camera.position["z"] += speed
+            
+    def convertToViewSpace(self):
+        self.viewModels = [self.convertWorldModelToViewSpace(m) for m in self.models]
+        return self.viewModels
+        
+    def convertWorldModelToViewSpace(self, model):
+        viewModel = {key:value for key, value in model.items()}
+        viewModel["vertices"] = [self.convertWorldCoordToViewSpace(coord) for coord in model["vertices"]]
+        return viewModel
+        
+    def convertWorldCoordToViewSpace(self, coord):
+        if len(coord) != 3:
+            raise ValueError("coordinate must have 3 entries: {}".format(coord))
+        # translate point according to camera coordinates
+        # treat as a pure quaternion (no scalar value)
+        cx, cy, cz = self.camera.position["x"], self.camera.position["y"], self.camera.position["z"]
+        translatedCoord = Quaternion(0, coord[0] - cx, coord[1] - cy, coord[2] - cz)
+        
+        # conjugate by the camera orietentation
+        w = self.camera.orientation["w"]
+        ux = self.camera.orientation["ux"]
+        uy = self.camera.orientation["uy"]
+        uz = self.camera.orientation["uz"]
+        rotatedCoord = conjugation(translatedCoord, Quaternion(w, ux, uy, uz))
+        
+        quaternionAsTuple = tuple(rotatedCoord.asList()[1:])
+        return quaternionAsTuple
+    
+    def convertToClipSpace(self):
+        self.clipModels = [self.convertViewModelToClipSpace(m) for m in self.viewModels]
+        return self.clipModels
+    
+    def convertViewModelToClipSpace(self, viewModel):
+        clipModel = {key:value for key, value in viewModel.items()}
+        clipModel["vertices"] = [self.convertViewSpaceCoordToClipSpace(coord) for coord in viewModel["vertices"]]
+        return clipModel
+    
+    def convertViewSpaceCoordToClipSpace(self, coord):
+        xv, yv, zv, wv = coord[0], coord[1], coord[2], 1
+        wvp = self.camera.widthViewPlane
+        hvp = self.camera.heightViewPlane
+        nv = self.camera.nearClip
+        fv = self.camera.farClip
+        
+        zFocal = self.camera.zFocal
+        xc = zFocal * xv / (wvp / 2)
+        yc = zFocal * yv / (hvp / 2)
+        zc = -((fv + nv) / (fv - nv)) * zv - (2 * fv * nv) / (fv - nv)
+        wc = -zv
+        
+        return (xc, yc, zc, wc)
+    
+    def convertToNDC(self):
+        self.ndcModels = [self.convertClipModelToNDC(m) for m in self.clipModels]
+        return self.ndcModels
+    
+    def convertClipModelToNDC(self, clipModel):
+        ndcModel = {key:value for key, value in clipModel.items()}
+        ndcModel["vertices"] = [self.convertClipSpaceCoordToNDC(coord) for coord in clipModel["vertices"]]
+        return ndcModel
+    
+    def convertClipSpaceCoordToNDC(self, coord):
+        xc, yc, zc, wc = coord
+        xd, yd, zd, wd = xc/wc, yc/wc, zc/wc, 1/wc
+        return (xd, yd, zd, wd)
+    
+    def convertToScreen(self):
+        self.screenModels = [self.convertNDCModelToScreen(m) for m in self.ndcModels]
+        return self.screenModels
+    
+    def convertNDCModelToScreen(self, ndcModel):
+        screenModel = {key:value for key, value in ndcModel.items()}
+        screenModel["vertices"] = [self.convertNDCCoordToScreen(coord) for coord in ndcModel["vertices"]]
+        return screenModel
+    
+    def convertNDCCoordToScreen(self, coord):
+        xd, yd = coord[0], coord[1]
+        W = self.screen.W
+        H = self.screen.H
+        xScreen = ((xd + 1)/2) * W
+        yScreen = ((yd + 1)/2) * H
+        
+        return (xScreen, yScreen)
+    
+        
+        
+        
