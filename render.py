@@ -1,5 +1,5 @@
 from math import pi as PI, cos, sin, acos
-from quaternion import Quaternion, qMult, conjugation
+from quaternion import Quaternion, qMult, invConjugation, conjugation
 from screen import Viewport
 
 class Renderer:
@@ -14,14 +14,70 @@ class Renderer:
         self.screenModels = None
         
         self.screen.canvas.bind("<KeyPress>", self.on_key_press)
-            
+
     def on_key_press(self, event):
-        print(event)
-        speed = 2
+        speed = .5
+        rotation = .025
         if event.char == "w":
-            self.camera.position["z"] -= speed
+            baseForward = Quaternion(0,0,0,-1)
+            w = self.camera.orientation["w"]
+            ux = self.camera.orientation["ux"]
+            uy = self.camera.orientation["uy"]
+            uz = self.camera.orientation["uz"]
+            direction = conjugation(baseForward, Quaternion(w, ux, uy, uz)).asList()
+            self.camera.position["x"] += speed*direction[1]
+            self.camera.position["y"] += speed*direction[2]
+            self.camera.position["z"] += speed*direction[3]
         elif event.char == "s":
-            self.camera.position["z"] += speed
+            baseForward = Quaternion(0,0,0,-1)
+            w = self.camera.orientation["w"]
+            ux = self.camera.orientation["ux"]
+            uy = self.camera.orientation["uy"]
+            uz = self.camera.orientation["uz"]
+            direction = conjugation(baseForward, Quaternion(w, ux, uy, uz)).asList()
+            self.camera.position["x"] -= speed*direction[1]
+            self.camera.position["y"] -= speed*direction[2]
+            self.camera.position["z"] -= speed*direction[3]
+        elif event.char == "d":
+            x = self.camera.position["x"]
+            y = self.camera.position["y"]
+            z = self.camera.position["z"]
+            w = self.camera.orientation["w"]
+            ux = self.camera.orientation["ux"]
+            uy = self.camera.orientation["uy"]
+            uz = self.camera.orientation["uz"]
+            newPosition = conjugation(Quaternion(0, x, y, z), Quaternion(cos(rotation/2), 0, sin(rotation/2), 0)).asList()
+            
+            self.camera.position["x"] = newPosition[1]
+            self.camera.position["y"] = newPosition[2]
+            self.camera.position["z"] = newPosition[3]
+            
+            newOrientation = qMult(Quaternion(w, ux, uy, uz), Quaternion(cos(rotation/2), 0, sin(rotation/2), 0)).asList()
+            
+            self.camera.orientation["w"] = newOrientation[0]
+            self.camera.orientation["ux"] = newOrientation[1]
+            self.camera.orientation["uy"] = newOrientation[2]
+            self.camera.orientation["uz"] = newOrientation[3]
+        elif event.char == "a":
+            x = self.camera.position["x"]
+            y = self.camera.position["y"]
+            z = self.camera.position["z"]
+            w = self.camera.orientation["w"]
+            ux = self.camera.orientation["ux"]
+            uy = self.camera.orientation["uy"]
+            uz = self.camera.orientation["uz"]
+            newPosition = conjugation(Quaternion(0, x, y, z), Quaternion(cos(-rotation/2), 0, sin(-rotation/2), 0)).asList()
+            
+            self.camera.position["x"] = newPosition[1]
+            self.camera.position["y"] = newPosition[2]
+            self.camera.position["z"] = newPosition[3]
+            
+            newOrientation = qMult(Quaternion(w, ux, uy, uz), Quaternion(cos(-rotation/2), 0, sin(-rotation/2), 0)).asList()
+            
+            self.camera.orientation["w"] = newOrientation[0]
+            self.camera.orientation["ux"] = newOrientation[1]
+            self.camera.orientation["uy"] = newOrientation[2]
+            self.camera.orientation["uz"] = newOrientation[3]
             
     def convertToViewSpace(self):
         self.viewModels = [self.convertWorldModelToViewSpace(m) for m in self.models]
@@ -45,7 +101,7 @@ class Renderer:
         ux = self.camera.orientation["ux"]
         uy = self.camera.orientation["uy"]
         uz = self.camera.orientation["uz"]
-        rotatedCoord = conjugation(translatedCoord, Quaternion(w, ux, uy, uz))
+        rotatedCoord = invConjugation(translatedCoord, Quaternion(w, ux, uy, uz))
         
         quaternionAsTuple = tuple(rotatedCoord.asList()[1:])
         return quaternionAsTuple

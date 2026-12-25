@@ -40,7 +40,7 @@ if __name__=="__main__":
     
     def draw():
         reRender()
-        world.renderer.screen.canvas.after(20, draw)
+        world.renderer.screen.canvas.after(2, draw)
 
     draw()
     world.renderer.screen.window.mainloop()

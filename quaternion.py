@@ -8,7 +8,7 @@ class Quaternion:
         self.uz = uz
         
     def length(self):
-        return sqrt(sum(self.w**2, self.ux**2, self.uy**2, self.uz**2))
+        return sqrt(sum([self.w**2, self.ux**2, self.uy**2, self.uz**2]))
     
     def inverse(self):
         return self.conjugate().scale(1/self.length()**2)
@@ -40,7 +40,11 @@ def qMult(q1, q2):
     
     return Quaternion(newW, newX, newY, newZ)
     
-def conjugation(v, q):
+def invConjugation(v, q):
     # returns q* v q
     # "conjugate v by q"
     return qMult(q.conjugate(), qMult(v, q))
+
+
+def conjugation(v, q):
+    return qMult(q, qMult(v, q.conjugate()))
