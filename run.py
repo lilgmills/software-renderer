@@ -23,20 +23,20 @@ if __name__=="__main__":
         screenModel = world.renderer.convertToScreen()[0]
         
         for point in screenModel["vertices"]:
-            world.renderer.screen.dot(*point)
+            world.renderer.screen.dot(*point, dotColor="#AD1698")
                     
-            for face in screenModel["faces"]:
-                idx1 = face[0] - 1
-                idx2 = face[1] - 1
-                idx3 = face[2] - 1
-                
-                vertex1 = screenModel["vertices"][idx1]
-                vertex2 = screenModel["vertices"][idx2]
-                vertex3 = screenModel["vertices"][idx3]
-                
-                world.renderer.screen.line(*vertex1, *vertex2)
-                world.renderer.screen.line(*vertex2, *vertex3)
-                world.renderer.screen.line(*vertex3, *vertex1)
+        for face in screenModel["faces"]:
+            idx1 = face[0] - 1
+            idx2 = face[1] - 1
+            idx3 = face[2] - 1
+            
+            vertex1 = screenModel["vertices"][idx1]
+            vertex2 = screenModel["vertices"][idx2]
+            vertex3 = screenModel["vertices"][idx3]
+            
+            world.renderer.screen.line(*vertex1, *vertex2,lineColor="#AD1698")
+            world.renderer.screen.line(*vertex2, *vertex3,lineColor="#AD1698")
+            world.renderer.screen.line(*vertex3, *vertex1,lineColor="#AD1698")
     
     def draw():
         reRender()

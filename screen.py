@@ -14,11 +14,9 @@ class Viewport:
         self.canvas.focus_set()
     
         
-    def dot(self, x, y):
-        dotColor = "#AD1698"
+    def dot(self, x, y, dotColor="#AD1698"):
         self.canvas.create_oval(x, self.H-y, x+1, self.H-y-1, fill=dotColor)
         
         
-    def line(self, x1, y1, x2, y2):
-        lineColor = dotColor = "#AD1698"
+    def line(self, x1, y1, x2, y2, lineColor="#AD1698"):
         self.canvas.create_line(x1, self.H-y1, x2, self.H-y2, fill=lineColor)
