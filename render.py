@@ -28,7 +28,7 @@ class Renderer:
         self.screen.canvas.delete("all")
         self.viewModels = self.convertToViewSpace(self.models, saveNormals=True)
         
-        self.culledModels = self.cullBackFaces(self.viewModels, self.modelNormals, self.camera.direction())
+        self.culledModels = self.cullBackFaces(self.viewModels, self.modelNormals, [0,0,-1])
         
         self.clipModels = self.convertToClipSpace(self.culledModels)
         self.ndcModels = self.convertToNDC(self.clipModels)
@@ -45,7 +45,7 @@ class Renderer:
                 vertex2 = model["vertices"][idx2]
                 vertex3 = model["vertices"][idx3]
                 
-                normals = self.modelNormals[modelIdx]
+                normals = self.modelCulledNormals[modelIdx]
                 t = self.lighting.diffuseLightIntensity(normals[faceIdx], self.lighting.diffuseLightDirection)
                 
                 if(t < 0): surfaceColor = self.lighting.baseColor
@@ -217,6 +217,7 @@ class Renderer:
         return modelNormals
                 
     def cullBackFaces(self, viewModels, modelNormals, cameraDirection):
+        self.modelCulledNormals = []
         culledModels = [self.cullBackFacesForModel(m, modelNormals[modelIdx], cameraDirection)
                         for modelIdx, m in enumerate(viewModels)]
         return culledModels
@@ -224,6 +225,7 @@ class Renderer:
         
     def cullBackFacesForModel(self, model, normals, cameraDirection):
         culledViewModel = {key:value for key, value in model.items()}
+        
         survivingNormals = []
         survivingFaces = []
         print(culledViewModel)
