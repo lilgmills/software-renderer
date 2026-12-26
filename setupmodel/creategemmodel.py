@@ -89,14 +89,8 @@ class GemMesh:
         for j, k in zip(range(2*N+2, 3*N), range(2*N+3,3*N+1)):
             faces.append([3*N+2, j, k])
         faces.append([3*N+2, 3*N+1,2*N+2])
-        
-        # # top faces
-        # floorHalf = N//2
-        # for i, j, k in zip(range(2*N+2, (2*N+2)+floorHalf), range(2*N+3, (2*N+3)+floorHalf), range(3*N-2,3*N-2+(floorHalf))[::-1]):
-        #     faces.append([i, j, k])
-            
-        # for i, j, k in zip(range(2*N+3, (2*N+3) + (floorHalf-1)), range(3*N-2, 3*N-2+(floorHalf-1))[::-1], range(3*N-1,3*N-1+(floorHalf-1))[::-1]):
-        #     faces.append([i, j, k])       
+               
+        # for N = 9 we should get these faces
         '''f 1 3 2
 f 1 4 3
 f 1 5 4
@@ -106,7 +100,6 @@ f 1 8 7
 f 1 9 8
 f 1 10 9
 f 1 2 10
-
 f 2 3 11
 f 3 4 12
 f 4 5 13
@@ -116,7 +109,6 @@ f 7 8 16
 f 8 9 17
 f 9 10 18
 f 10 2 19
-
 f 11 3 12
 f 12 4 13
 f 13 5 14
@@ -126,7 +118,6 @@ f 16 8 17
 f 17 9 18
 f 18 10 19
 f 19 2 11
-
 f 11 12 21
 f 12 13 22
 f 13 14 23
@@ -136,7 +127,6 @@ f 16 17 26
 f 17 18 27
 f 18 19 28
 f 19 11 20
-
 f 20 11 21
 f 21 12 22
 f 22 13 23
@@ -146,15 +136,14 @@ f 25 16 26
 f 26 17 27
 f 27 18 28
 f 28 19 20
-
-f 20 21 28
-f 21 22 27
-f 22 23 26
-f 23 24 25
-
-f 21 27 28
-f 22 26 27
-f 23 25 26
+f 29 20 21
+f 29 21 22
+f 29 22 23
+f 29 23 24
+f 29 24 25
+f 29 25 26
+f 29 26 27
+f 29 28 20
 '''
         return faces
 

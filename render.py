@@ -17,7 +17,7 @@ class Renderer:
         self.tick = 1000 // self.framerate
         
         self.viewModels = None
-        self.clipModels = None
+        self.clipSpaceModels = None
         self.ndcModels = None
         self.screenModels = None
         
@@ -41,8 +41,11 @@ class Renderer:
         
         self.culledModels = self.cullBackFaces(self.viewModels, self.modelNormals, self.modelCenters)
         
-        self.clipModels = self.convertToClipSpace(self.culledModels)
-        self.ndcModels = self.convertToNDC(self.clipModels)
+        self.clipSpaceModels = self.convertToClipSpace(self.culledModels)
+        self.ndcModels = self.convertToNDC(self.clipSpaceModels)
+        
+        self.clippedModels = self.clipModels(self.ndcModels)
+        
         self.screenModels = self.convertToScreen(self.ndcModels)
         
         # put this in a function
@@ -141,6 +144,35 @@ class Renderer:
         xd, yd, zd, wd = xc/wc, yc/wc, zc/wc, 1/wc
         return (xd, yd, zd, wd)
     
+    def clipModels(self, clipSpaceModels):
+        clippedModels = [self.clipModel(m) for m in clipSpaceModels]
+        return clippedModels
+    
+    def clipModel(self, clipSpaceModel):
+        clippedModel = {key:value for key, value in clipSpaceModel.items()}
+        
+        #find all triangles that are trivially outside the view
+        survivingFaces = []
+        
+        outOfBoundsIndex = {}
+        for vIdx, vertex in enumerate(clipSpaceModel["vertices"]):
+            outOfBoundsIndex[vIdx+1] = self.isVertexOutOfBounds(vertex)
+        for face in clipSpaceModel["faces"]:
+            if(not self.isFaceOutOfBounds(face, outOfBoundsIndex)):
+                survivingFaces.append(face)
+        
+        clippedModel["faces"] = survivingFaces
+        return clippedModel
+
+    def isVertexOutOfBounds(self, vertex):
+        outX = vertex[0] < -1 or vertex[0] > 1
+        outY = vertex[1] < -1 or vertex[1] > 1
+        outZ = vertex[2] < -1 or vertex[2] > 1
+        return outX and outY and outZ
+    
+    def isFaceOutOfBounds(self, face, outOfBoundsIndex):
+        return outOfBoundsIndex[face[0]] and outOfBoundsIndex[face[1]] and outOfBoundsIndex[face[2]]
+    
     def convertToScreen(self, ndcModels):
         screenModels = [self.convertNDCModelToScreen(m) for m in ndcModels]
         return screenModels
@@ -198,8 +230,7 @@ class Renderer:
         culledModels = [self.cullBackFacesForModel(m, modelNormals[modelIdx], modelCenters[modelIdx])
                         for modelIdx, m in enumerate(viewModels)]
         return culledModels
-        
-        
+            
     def cullBackFacesForModel(self, model, normals, centers):
         culledViewModel = {key:value for key, value in model.items()}
         
@@ -217,8 +248,7 @@ class Renderer:
         
         self.modelCulledNormals.append(survivingNormals)
         return culledViewModel
-        
-    
+          
     def isBackFace(self, normal, center):
         # normalize the center's coordinate in view space
         # get the direction from the camera to the face center
