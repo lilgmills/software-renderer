@@ -1,4 +1,4 @@
 from readobj import readObj
 def gem():
-    filename = "gem.obj"
+    filename = "setupmodel\\gem.obj"
     return readObj(filename)

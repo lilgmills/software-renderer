@@ -17,6 +17,8 @@ class GemMesh:
         
         self.origin = (0,0,0)
         
+        self.peak = (0, self.h1+self.h2+self.h3,0)
+        
     def listOfVertices(self):
         lowerVerts = []
         # y is up, x is right
@@ -51,18 +53,16 @@ class GemMesh:
             zCoord = r * -sin(currentTheta)
             upperVerts.append((xCoord, y, zCoord))
         
-        listOfVerts = [self.origin] + lowerVerts + midVerts + upperVerts
+        listOfVerts = [self.origin] + lowerVerts + midVerts + upperVerts + [self.peak]
         return listOfVerts
     
     def listOfFaces(self):
-        # we will do this programmatically later
-        # for now, simply test that we get the following faces
         N = self.N
         faces = []
         
         # bottom layer faces
-        for i, j, k in zip([1 for _ in range(N-1)], range(3, N+2), range(2, N+1)):
-            faces.append([i, j, k])
+        for j, k in zip(range(3, N+2), range(2, N+1)):
+            faces.append([1, j, k])
         faces.append([1, 2, N+1])
         
         # lower layer faces, lower triangles
@@ -86,12 +86,17 @@ class GemMesh:
         faces.append([3*N+1, 2*N+1, 2*N+2])
         
         # top faces
-        floorHalf = N//2
-        for i, j, k in zip(range(2*N+2, (2*N+2)+floorHalf), range(2*N+3, (2*N+3)+floorHalf), range(3*N-2,3*N-2+(floorHalf))[::-1]):
-            faces.append([i, j, k])
+        for j, k in zip(range(2*N+2, 3*N), range(2*N+3,3*N+1)):
+            faces.append([3*N+2, j, k])
+        faces.append([3*N+2, 3*N+1,2*N+2])
+        
+        # # top faces
+        # floorHalf = N//2
+        # for i, j, k in zip(range(2*N+2, (2*N+2)+floorHalf), range(2*N+3, (2*N+3)+floorHalf), range(3*N-2,3*N-2+(floorHalf))[::-1]):
+        #     faces.append([i, j, k])
             
-        for i, j, k in zip(range(2*N+3, (2*N+3) + (floorHalf-1)), range(3*N-2, 3*N-2+(floorHalf-1))[::-1], range(3*N-1,3*N-1+(floorHalf-1))[::-1]):
-            faces.append([i, j, k])       
+        # for i, j, k in zip(range(2*N+3, (2*N+3) + (floorHalf-1)), range(3*N-2, 3*N-2+(floorHalf-1))[::-1], range(3*N-1,3*N-1+(floorHalf-1))[::-1]):
+        #     faces.append([i, j, k])       
         '''f 1 3 2
 f 1 4 3
 f 1 5 4
