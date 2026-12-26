@@ -1,4 +1,4 @@
-from math import pi as PI, cos, sin, acos
+from math import pi as PI, cos, sin, sqrt
 from quaternion import Quaternion, qMult, invConjugation, conjugation
 from screen import Viewport
 from lighting import Lighting
@@ -20,15 +20,18 @@ class Renderer:
         self.modelNormals = None
         self.modelCulledNormals = []
         
+        self.modelCenters = None
+        self.modelCulledCenters = []
+        
         self.screen.canvas.bind("<KeyPress>", self.on_key_press)
         self.render()
         self.screen.window.mainloop()
             
     def render(self):
         self.screen.canvas.delete("all")
-        self.viewModels = self.convertToViewSpace(self.models, saveNormals=True)
+        self.viewModels = self.convertToViewSpace(self.models, saveNormals=True, saveCenters=True)
         
-        self.culledModels = self.cullBackFaces(self.viewModels, self.modelNormals, [0,0,-1])
+        self.culledModels = self.cullBackFaces(self.viewModels, self.modelNormals, self.modelCenters)
         
         self.clipModels = self.convertToClipSpace(self.culledModels)
         self.ndcModels = self.convertToNDC(self.clipModels)
@@ -114,10 +117,12 @@ class Renderer:
             self.camera.orientation["uy"] = newOrientation[2]
             self.camera.orientation["uz"] = newOrientation[3]
             
-    def convertToViewSpace(self, models, saveNormals=False):
+    def convertToViewSpace(self, models, saveNormals=False, saveCenters = False):
         viewModels = [self.convertWorldModelToViewSpace(m) for m in models]
         if(saveNormals):
             self.modelNormals = self.saveNormals(viewModels)
+        if(saveCenters):
+            self.modelCenters = self.saveCenters(viewModels)
         return viewModels
         
     def convertWorldModelToViewSpace(self, model):
@@ -215,22 +220,39 @@ class Renderer:
                 normals.append(normal(v1, v2, v3))
             modelNormals.append(normals)
         return modelNormals
-                
-    def cullBackFaces(self, viewModels, modelNormals, cameraDirection):
+    
+    def saveCenters(self, viewModels):
+        return [self.saveModelCenters(m) for m in viewModels]
+    
+    def saveModelCenters(self, viewModel):
+        modelCenters = []
+        for face in viewModel["faces"]:
+            i1 = face[0] - 1
+            i2 = face[1] - 1
+            i3 = face[2] - 1
+        
+            v1 = viewModel["vertices"][i1]
+            v2 = viewModel["vertices"][i2]
+            v3 = viewModel["vertices"][i3]
+            faceCenter = tuple((v1[i] + v2[i] + v3[i])/3 for i in range(3))
+            modelCenters.append(faceCenter)
+        return modelCenters
+        
+    def cullBackFaces(self, viewModels, modelNormals, modelCenters):
         self.modelCulledNormals = []
-        culledModels = [self.cullBackFacesForModel(m, modelNormals[modelIdx], cameraDirection)
+        culledModels = [self.cullBackFacesForModel(m, modelNormals[modelIdx], modelCenters[modelIdx])
                         for modelIdx, m in enumerate(viewModels)]
         return culledModels
         
         
-    def cullBackFacesForModel(self, model, normals, cameraDirection):
+    def cullBackFacesForModel(self, model, normals, centers):
         culledViewModel = {key:value for key, value in model.items()}
         
         survivingNormals = []
         survivingFaces = []
-        print(culledViewModel)
-        for faceIdx, normal in enumerate(normals):
-            if self.isBackFace(normal, cameraDirection):
+        
+        for faceIdx, (normal, center) in enumerate(zip(normals, centers)):
+            if self.isBackFace(normal, center):
                 pass
             else:
                 face = model["faces"][faceIdx]
@@ -242,6 +264,12 @@ class Renderer:
         return culledViewModel
         
     
-    def isBackFace(self, normal, cameraDirection): 
-        dotProduct = sum(u*-v for u, v in zip(normal, cameraDirection))
+    def isBackFace(self, normal, center):
+        # normalize the center's coordinate in view space
+        # get the direction from the camera to the face center
+        
+        distCenter = sqrt(sum(el**2 for el in center))
+        centerNormed = [el/distCenter for el in center]
+        
+        dotProduct = sum(u*-v for u, v in zip(normal, centerNormed))
         return dotProduct <= 0
