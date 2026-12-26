@@ -39,4 +39,35 @@ class Camera:
         orientationQuaternion = self.orientationQuaternion()
         cameraDirection = conjugation(self.baseForward, orientationQuaternion)
         return cameraDirection.asList()[1:]
-                
+    
+    def changePosition(self, delta_x, delta_y, delta_z):
+        self.position["x"] += delta_x
+        self.position["y"] += delta_y
+        self.position["z"] += delta_z
+        
+    def setPosition(self, x, y, z):
+        self.position["x"] = x
+        self.position["y"] = y
+        self.position["z"] = z
+        
+    def getPosition(self):
+        x, y, z = self.position["x"], self.position["y"], self.position["z"]
+        return (x, y, z)
+    
+    
+    def setOrientation(self, w, ux, uy, uz):
+        self.orientation["w"] = w
+        self.orientation["ux"] = ux
+        self.orientation["uy"] = uy
+        self.orientation["uz"] = uz
+    
+    def getOrientation(self):
+        w = self.orientation["w"]
+        ux = self.orientation["ux"]
+        uy = self.orientation["uy"]
+        uz = self.orientation["uz"]
+        return (w, ux, uy, uz)
+    
+    
+        
+    

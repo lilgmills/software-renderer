@@ -3,6 +3,7 @@ from quaternion import Quaternion, qMult, invConjugation, conjugation
 from screen import Viewport
 from lighting import Lighting
 from normals import normal
+from controller import on_key_press
 
 class Renderer:
     def __init__(self, camera, *models):
@@ -26,7 +27,9 @@ class Renderer:
         self.modelCenters = None
         self.modelCulledCenters = []
         
-        self.screen.canvas.bind("<KeyPress>", self.on_key_press)
+        # on_key_press(self.camera) returns an event handler which
+        # by default takes "event" as an argument
+        self.screen.canvas.bind("<KeyPress>", on_key_press(self.camera))
         self.render()
         self.screen.window.mainloop()
             
@@ -46,7 +49,6 @@ class Renderer:
         modelIdxs = range(len(self.screenModels))
         self.drawToScreen(modelIdxs, self.screenModels)
             
-    
         self.screen.canvas.after(self.tick, self.render)
     
     def drawToScreen(self, modelIdxs, models):
@@ -69,64 +71,6 @@ class Renderer:
             else: surfaceColor = self.lighting.interpolateColors(self.lighting.baseColor, self.lighting.diffuseLightColor, t)
 
             self.screen.tri(vertex1, vertex2, vertex3, faceColor=surfaceColor.x)
-        
-    def on_key_press(self, event):
-        speed = .5
-        rotation = .025
-        if event.char == "w":
-            baseForward = self.camera.baseForward
-            cameraOrientationQuaternion = self.camera.orientationQuaternion()
-            direction = conjugation(baseForward, cameraOrientationQuaternion).asList()
-            self.camera.position["x"] += speed*direction[1]
-            self.camera.position["y"] += speed*direction[2]
-            self.camera.position["z"] += speed*direction[3]
-        elif event.char == "s":
-            baseForward = self.camera.baseForward
-            cameraOrientationQuaternion = self.camera.orientationQuaternion()
-            direction = conjugation(baseForward, cameraOrientationQuaternion).asList()
-            self.camera.position["x"] -= speed*direction[1]
-            self.camera.position["y"] -= speed*direction[2]
-            self.camera.position["z"] -= speed*direction[3]
-        elif event.char == "d":
-            x = self.camera.position["x"]
-            y = self.camera.position["y"]
-            z = self.camera.position["z"]
-            w = self.camera.orientation["w"]
-            ux = self.camera.orientation["ux"]
-            uy = self.camera.orientation["uy"]
-            uz = self.camera.orientation["uz"]
-            newPosition = conjugation(Quaternion(0, x, y, z), Quaternion(cos(rotation/2), 0, sin(rotation/2), 0)).asList()
-            
-            self.camera.position["x"] = newPosition[1]
-            self.camera.position["y"] = newPosition[2]
-            self.camera.position["z"] = newPosition[3]
-            
-            newOrientation = qMult(Quaternion(w, ux, uy, uz), Quaternion(cos(rotation/2), 0, sin(rotation/2), 0)).asList()
-            
-            self.camera.orientation["w"] = newOrientation[0]
-            self.camera.orientation["ux"] = newOrientation[1]
-            self.camera.orientation["uy"] = newOrientation[2]
-            self.camera.orientation["uz"] = newOrientation[3]
-        elif event.char == "a":
-            x = self.camera.position["x"]
-            y = self.camera.position["y"]
-            z = self.camera.position["z"]
-            w = self.camera.orientation["w"]
-            ux = self.camera.orientation["ux"]
-            uy = self.camera.orientation["uy"]
-            uz = self.camera.orientation["uz"]
-            newPosition = conjugation(Quaternion(0, x, y, z), Quaternion(cos(-rotation/2), 0, sin(-rotation/2), 0)).asList()
-            
-            self.camera.position["x"] = newPosition[1]
-            self.camera.position["y"] = newPosition[2]
-            self.camera.position["z"] = newPosition[3]
-            
-            newOrientation = qMult(Quaternion(w, ux, uy, uz), Quaternion(cos(-rotation/2), 0, sin(-rotation/2), 0)).asList()
-            
-            self.camera.orientation["w"] = newOrientation[0]
-            self.camera.orientation["ux"] = newOrientation[1]
-            self.camera.orientation["uy"] = newOrientation[2]
-            self.camera.orientation["uz"] = newOrientation[3]
             
     def convertToViewSpace(self, models, saveNormals=False, saveCenters = False):
         viewModels = [self.convertWorldModelToViewSpace(m) for m in models]
