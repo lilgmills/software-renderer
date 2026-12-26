@@ -1,4 +1,5 @@
 import tkinter as tk
+from PIL import Image, ImageTk
 
 class Viewport:
     def __init__(self, W=1280, H=720):
@@ -6,13 +7,22 @@ class Viewport:
         self.H = H
         
         self.window = tk.Tk()
-        self.window.geometry("{}x{}".format(self.W + 20, self.H + 20))
+        self.window.geometry("{}x{}".format(self.W, self.H))
         
-        self.canvas = tk.Canvas(self.window, bg="white", width=self.W, height=self.H)
-        self.canvas.pack(pady=10)
         
+        imageFilename = "images\\1280.jpg"
+        
+        self.pil_image = Image.open(imageFilename)
+        self.bg_image = self.pil_image.resize((self.W, self.H), Image.Resampling.LANCZOS)
+        self.tk_image = ImageTk.PhotoImage(self.bg_image)
+        
+        self.canvas = tk.Canvas(self.window, width=self.W, height=self.H,bd=0,highlightthickness=0)
+        self.canvas.place(x=0,y=0)
+        
+        self.canvas.create_image(0, 0, anchor="nw", image=self.tk_image)
         self.canvas.focus_set()
-    
+        
+        
         
     def dot(self, x, y, dotColor="#AD1698"):
         self.canvas.create_oval(x, self.H-y, x+1, self.H-y-1, fill=dotColor)

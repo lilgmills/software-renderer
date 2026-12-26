@@ -12,6 +12,9 @@ class Renderer:
         
         self.lighting = Lighting()
         
+        self.framerate = 30
+        self.tick = 1000 // self.framerate
+        
         self.viewModels = None
         self.clipModels = None
         self.ndcModels = None
@@ -29,6 +32,8 @@ class Renderer:
             
     def render(self):
         self.screen.canvas.delete("all")
+        self.screen.canvas.create_image(0, 0, anchor="nw", image=self.screen.tk_image)
+        
         self.viewModels = self.convertToViewSpace(self.models, saveNormals=True, saveCenters=True)
         
         self.culledModels = self.cullBackFaces(self.viewModels, self.modelNormals, self.modelCenters)
@@ -38,26 +43,32 @@ class Renderer:
         self.screenModels = self.convertToScreen(self.ndcModels)
         
         # put this in a function
-        for modelIdx, model in enumerate(self.screenModels):
-            for faceIdx, face in enumerate(model["faces"]):
-                idx1 = face[0] - 1
-                idx2 = face[1] - 1
-                idx3 = face[2] - 1
-                
-                vertex1 = model["vertices"][idx1]
-                vertex2 = model["vertices"][idx2]
-                vertex3 = model["vertices"][idx3]
-                
-                normals = self.modelCulledNormals[modelIdx]
-                t = self.lighting.diffuseLightIntensity(normals[faceIdx], self.lighting.diffuseLightDirection)
-                
-                if(t < 0): surfaceColor = self.lighting.baseColor
-                else: surfaceColor = self.lighting.interpolateColors(self.lighting.baseColor, self.lighting.diffuseLightColor, t)
+        modelIdxs = range(len(self.screenModels))
+        self.drawToScreen(modelIdxs, self.screenModels)
+            
+    
+        self.screen.canvas.after(self.tick, self.render)
+    
+    def drawToScreen(self, modelIdxs, models):
+        [self.drawModelToScreen(modelIdx, model) for modelIdx, model in zip(modelIdxs, models)]
+        
+    def drawModelToScreen(self, modelIdx, model):
+        for faceIdx, face in enumerate(model["faces"]):
+            idx1 = face[0] - 1
+            idx2 = face[1] - 1
+            idx3 = face[2] - 1
+            
+            vertex1 = model["vertices"][idx1]
+            vertex2 = model["vertices"][idx2]
+            vertex3 = model["vertices"][idx3]
+            
+            normals = self.modelCulledNormals[modelIdx]
+            t = self.lighting.diffuseLightIntensity(normals[faceIdx], self.lighting.diffuseLightDirection)
+            
+            if(t < 0): surfaceColor = self.lighting.baseColor
+            else: surfaceColor = self.lighting.interpolateColors(self.lighting.baseColor, self.lighting.diffuseLightColor, t)
 
-                self.screen.tri(vertex1, vertex2, vertex3, faceColor=surfaceColor.x)
-    
-        self.screen.canvas.after(16, self.render)
-    
+            self.screen.tri(vertex1, vertex2, vertex3, faceColor=surfaceColor.x)
         
     def on_key_press(self, event):
         speed = .5
