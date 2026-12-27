@@ -5,7 +5,7 @@ def readObj(objFilename):
     data = {
                 "name" : [],
                 "vertices" : [],
-                "faces" : []
+                "faces" : [],
             }
     lineType = {"o" : "name", "v" : "vertices", "f" : "faces"}
     
