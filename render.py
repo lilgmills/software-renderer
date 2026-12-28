@@ -1,7 +1,7 @@
 from math import pi as PI, cos, sin, sqrt
 from quaternion import Quaternion, qMult, invConjugation, conjugation
 from screen import Viewport
-from lighting import Lighting
+from lighting import *
 from normals import normal
 from controller import on_key_press
 
@@ -48,7 +48,8 @@ class Renderer:
             model.screenModel = self.convertNDCModelToScreen(model,
                                                              vertices=model.ndcModel.vertices,
                                                              faces=model.culledModel.faces,
-                                                             normals=model.culledModel.normals)
+                                                             normals=model.culledModel.normals,
+                                                             centers=model.culledModel.centers)
             
         for model in self.models:
             self.drawModelToScreen(model)
@@ -57,6 +58,7 @@ class Renderer:
           
     def drawModelToScreen(self, model):
         normals = model.screenModel.normals
+        centers = model.screenModel.centers
         for faceIdx, face in enumerate(model.screenModel.faces):
             idx1 = face[0] - 1
             idx2 = face[1] - 1
@@ -65,11 +67,20 @@ class Renderer:
             vertex1 = model.screenModel.vertices[idx1]
             vertex2 = model.screenModel.vertices[idx2]
             vertex3 = model.screenModel.vertices[idx3]
-            t = self.lighting.diffuseLightIntensity(normals[faceIdx], self.lighting.diffuseLightDirection)
             
-            if(t < 0): surfaceColor = self.lighting.baseColor
-            else: surfaceColor = self.lighting.interpolateColors(self.lighting.baseColor, self.lighting.diffuseLightColor, t)
+            diffuseT = diffuseLightIntensity(normals[faceIdx], self.lighting.lightDirection)
+            
+            if(diffuseT < 0): surfaceColor = self.lighting.baseColor
+            else: surfaceColor = interpolateColors(self.lighting.baseColor, self.lighting.diffuseLightColor, diffuseT)
 
+            
+            # Specular highlight
+            centerPos = centers[faceIdx]
+            normalCenter = normalize([-x for x in centerPos])
+                       
+            specularT = specularLightIntensity(normalCenter, self.lighting.lightDirection, normals[faceIdx])
+            if(specularT > 0): surfaceColor = interpolateColors(surfaceColor, self.lighting.specularHighlightColor, specularT**12)
+            
             self.screen.tri(vertex1, vertex2, vertex3, faceColor=surfaceColor.x)
         
     def convertWorldModelToViewSpace(self, model, vertices):
@@ -190,11 +201,12 @@ class Renderer:
         xd, yd, zd, wd = xc/wc, yc/wc, zc/wc, 1/wc
         return (xd, yd, zd, wd) 
     
-    def convertNDCModelToScreen(self, model, vertices, faces, normals):
+    def convertNDCModelToScreen(self, model, vertices, faces, normals, centers):
         screenModel = model.screenModel
         
         screenModel.faces = faces
         screenModel.normals = normals
+        screenModel.centers = centers
         
         screenModel.vertices = [self.convertNDCCoordToScreen(coord)
                                    for coord in vertices]
