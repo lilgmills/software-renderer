@@ -86,7 +86,7 @@ class GemMesh:
         faces.append([3*N+1, 2*N+1, 2*N+2])
         
         # top faces
-        for j, k in zip(range(2*N+2, 3*N), range(2*N+3,3*N+1)):
+        for j, k in zip(range(2*N+2, 3*N+1), range(2*N+3,3*N+2)):
             faces.append([3*N+2, j, k])
         faces.append([3*N+2, 3*N+1,2*N+2])
                

@@ -8,12 +8,12 @@ from controller import on_key_press
 class Renderer:
     def __init__(self, camera, *models):
         self.camera = camera
-        self.models = models
+        self.models = list(models)
         self.screen = Viewport()
         
         self.lighting = Lighting()
         
-        self.framerate = 30
+        self.framerate = 100
         self.tick = 1000 // self.framerate
         
         # on_key_press(self.camera) returns an event handler which
@@ -50,38 +50,54 @@ class Renderer:
                                                              faces=model.culledModel.faces,
                                                              normals=model.culledModel.normals,
                                                              centers=model.culledModel.centers)
+        def createDepthBufferForAllTris(models):
+            allPrimitives = []
+            for model in models:
+                for face, normal, center in zip(model.screenModel.faces,
+                                                model.screenModel.normals,
+                                                model.screenModel.centers):
+                    allPrimitives.append(
+                        {
+                            "vertices" : model.screenModel.vertices,
+                            "face" : face,
+                            "normal" : normal,
+                            "center" : center,
+                        }
+                    )
+            return allPrimitives
+        
+        depthBuffer = createDepthBufferForAllTris(self.models)
+        
+        def sortByZ(primitive):
+            return primitive["center"][2]
+        
+        depthBuffer.sort(key=sortByZ)
+        for primitive in depthBuffer:
             
-        for model in self.models:
-            self.drawModelToScreen(model)
+            idx1 = primitive["face"][0] - 1
+            idx2 = primitive["face"][1] - 1
+            idx3 = primitive["face"][2] - 1
             
-        self.screen.canvas.after(self.tick, self.render)
-          
-    def drawModelToScreen(self, model):
-        normals = model.screenModel.normals
-        centers = model.screenModel.centers
-        for faceIdx, face in enumerate(model.screenModel.faces):
-            idx1 = face[0] - 1
-            idx2 = face[1] - 1
-            idx3 = face[2] - 1
+            vertex1 = primitive["vertices"][idx1]
+            vertex2 = primitive["vertices"][idx2]
+            vertex3 = primitive["vertices"][idx3]
             
-            vertex1 = model.screenModel.vertices[idx1]
-            vertex2 = model.screenModel.vertices[idx2]
-            vertex3 = model.screenModel.vertices[idx3]
-            
-            diffuseT = diffuseLightIntensity(normals[faceIdx], self.lighting.lightDirection)
+            diffuseT = diffuseLightIntensity(primitive["normal"], self.lighting.lightDirection)
             
             if(diffuseT < 0): surfaceColor = self.lighting.baseColor
             else: surfaceColor = interpolateColors(self.lighting.baseColor, self.lighting.diffuseLightColor, diffuseT)
 
             
             # Specular highlight
-            centerPos = centers[faceIdx]
+            centerPos = primitive["center"]
             normalCenter = normalize([-x for x in centerPos])
                        
-            specularT = specularLightIntensity(normalCenter, self.lighting.lightDirection, normals[faceIdx])
+            specularT = specularLightIntensity(normalCenter, self.lighting.lightDirection, primitive["normal"])
             if(specularT > 0): surfaceColor = interpolateColors(surfaceColor, self.lighting.specularHighlightColor, specularT**12)
             
             self.screen.tri(vertex1, vertex2, vertex3, faceColor=surfaceColor.x)
+            
+        self.screen.canvas.after(self.tick, self.render)
         
     def convertWorldModelToViewSpace(self, model, vertices):
         model.viewModel.vertices = [self.convertWorldCoordToViewSpace(coord)
