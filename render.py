@@ -48,17 +48,22 @@ class Renderer:
                                                                 centers=model.culledModel.centers)
             
             model.clipSpaceModel = self.convertViewModelToClipSpace(model,
-                                                                    vertices=model.culledModel.vertices)
+                                                                    vertices=model.viewModel.vertices,
+                                                                    faces=model.culledModel.faces,
+                                                                    tempFaces=model.culledModel.tempFaces)
             
             
             
             model.ndcModel = self.convertClipModelToNDC(model,
-                                                        vertices=model.clipSpaceModel.vertices)
+                                                        vertices=model.clipSpaceModel.vertices,
+                                                        faces=model.clipSpaceModel.faces,
+                                                        tempFaces=model.clipSpaceModel.tempFaces)
             model.screenModel = self.convertNDCModelToScreen(model,
                                                              vertices=model.ndcModel.vertices,
                                                              faces=model.culledModel.faces,
                                                              normals=model.culledModel.normals,
-                                                             centers=model.culledModel.centers)
+                                                             centers=model.culledModel.centers,
+                                                             tempFaces=model.ndcModel.tempFaces)
         def createDepthBufferForAllTris(models):
             allPrimitives = []
             for model in models:
@@ -192,7 +197,13 @@ class Renderer:
     def generateTemporaryGeometry(self, model, vertices, faces, normals, centers):
         nv = -self.camera.nearClip
         
-        model.culledModel.vertices = vertices
+        model.culledModel.faces = []
+        model.culledModel.normals = []
+        model.culledModel.centers = []
+        
+        model.culledModel.tempFaces = []
+        
+        
         for face, normal, center in zip(faces, normals, centers):
             idx1, idx2, idx3 = [i - 1 for i in face]
             vertex1 = {
@@ -219,32 +230,90 @@ class Renderer:
             inBounds = [vertex for vertex in [vertex1, vertex2, vertex3] if not vertex["OOB"]]
             countOOB = len(outBounds)
             
+            
+            
             if countOOB == 0:
-                pass
+                model.culledModel.faces.append(face)
+                model.culledModel.normals.append(normal)
+                model.culledModel.centers.append(center)
             if countOOB == 1:
-                model.culledModel = self.replaceOneTriangle(*outBounds, *inBounds, face, model)
-            if countOOB == 2:
-                model.culledmodel = self.replaceTwoTriangles(*outBounds, *inBounds, face, model)
+                model.culledModel = self.replaceTwoTriangles(*outBounds, *inBounds, nv, face, model)
+            # if countOOB == 2:
+            #     model.culledmodel = self.replaceTwoTriangles(*outBounds, *inBounds, face, model)
             if countOOB == 3:
-                # If we don't do all of this, the indices will be messed up later
-                model.culledModel.faces.remove(face)
-                model.culledModel.normals.remove(normal)
-                model.culledModel.centers.remove(center)
+                pass
          
         return model.culledModel
     
-    def replaceOneTriangle(self, outBounds, inBounds1, inBounds2, face, model):
-
-        return model.culledModel
+    def interpolation(self, v1, v2, t):
+        # when t is 0, we get v1. when t is 1, we get v2
+        return tuple((u + (v - u)*t for u, v in zip(v1,v2)))
     
-    def replaceTwoTriangles(self, outBounds1, outBounds2, inBounds, face, model):
-        return model.culledModel
-    
-    def convertViewModelToClipSpace(self, model, vertices):
-        clipSpaceModel = model.clipSpaceModel       
+    def replaceTwoTriangles(self, outBounds, inBounds1, inBounds2, zPlane, face, model):
+        tempVertices = []
+        for inBoundsVert in [inBounds1, inBounds2]:
+            t = (zPlane - inBoundsVert["vertex"][2])/(outBounds["vertex"][2] - inBoundsVert["vertex"][2])
+            newVertex = {
+                "vertex" : self.interpolation(inBoundsVert["vertex"], outBounds["vertex"], t),
+                "index" : inBoundsVert["index"]
+            }
+            tempVertices.append(newVertex)
         
-        clipSpaceModel.vertices = [self.convertViewSpaceCoordToClipSpace(coord)
-                              for coord in vertices]
+        # rotating the face so that the out of bounds vertex comes first
+        temporaryFace = list(face)
+        while outBounds["index"] is not temporaryFace[0] - 1:
+            tmp = temporaryFace[0]
+            temporaryFace[0] = temporaryFace[1]
+            temporaryFace[1] = temporaryFace[2]
+            temporaryFace[2] = tmp
+            
+        # finding the counter-clockwise order of the vertices
+        inBoundsVertices = [inBounds1, inBounds2]
+        inBoundsVertex1 = [v for v in inBoundsVertices if v["index"] == temporaryFace[1] - 1][0]
+        inBoundsVertex2 = [v for v in inBoundsVertices if v["index"] == temporaryFace[2] - 1][0]
+        
+        # face = (outBounds, inBoundsVertex1, inBoundsVertex2)
+        
+        # we will not be storing indices for temporary faces, just straight up vertex data
+        
+        # this ensures that tempVertex1 is the point interpolated between inBounds1 and the outbounds point
+        # etc.
+        tempVertex1 = tempVertices[0] if tempVertices[0]["index"] is inBoundsVertex1["index"] else tempVertices[1]
+        tempVertex2 = tempVertices[0] if tempVertices[0]["index"] is inBoundsVertex2["index"] else tempVertices[1]
+        
+        tempFace1 = (inBoundsVertex1["vertex"], inBoundsVertex2["vertex"], tempVertex2["vertex"])
+        tempFace2 = (inBoundsVertex1["vertex"], tempVertex2["vertex"], tempVertex1["vertex"])
+        
+        model.culledModel.tempFaces.append(tempFace1)
+        model.culledModel.tempFaces.append(tempFace2)
+        
+        return model.culledModel
+    
+    def replaceOneTriangle(self, outBounds1, outBounds2, inBounds, zPlane, face, model):
+        return model.culledModel
+    
+    def convertViewModelToClipSpace(self, model, vertices, faces, tempFaces):
+        clipSpaceModel = model.clipSpaceModel       
+        # this is where we need to start iterating over faces, because some vertices will not survive clipping
+        # we're just going to drop in a placeholder "None" for vertices that need to be clipped
+
+        vertexCache = set()
+        for face in faces:
+            for idx in face:
+                if idx in vertexCache:
+                    pass
+                else:
+                    vertexCache.add(idx)
+        
+        clipSpaceModel.vertices = []
+        for vIdx, coord in enumerate(vertices):
+            if vIdx+1 in vertexCache:
+                clipSpaceModel.vertices.append(self.convertViewSpaceCoordToClipSpace(coord))
+            else:
+                clipSpaceModel.vertices.append(None)
+        
+        clipSpaceModel.tempFaces = [[self.convertViewSpaceCoordToClipSpace(coord)
+                              for coord in face] for face in tempFaces]
         
         
         return clipSpaceModel
@@ -268,11 +337,13 @@ class Renderer:
     
     
         
-    def convertClipModelToNDC(self, model, vertices):
-        ndcModel = model.ndcModel
+    def convertClipModelToNDC(self, model, vertices, faces, tempFaces):
+        ndcModel = model.ndcModel       
         
-        ndcModel.vertices = [self.convertClipSpaceCoordToNDC(coord)
-                                for coord in vertices]
+        ndcModel.vertices = [self.convertClipSpaceCoordToNDC(coord) if coord is not None else None for coord in vertices]
+        
+        ndcModel.tempFaces = [[self.convertClipSpaceCoordToNDC(coord)
+                                for coord in face] for face in tempFaces]
         return ndcModel
     
     def convertClipSpaceCoordToNDC(self, coord):
@@ -280,15 +351,32 @@ class Renderer:
         xd, yd, zd, wd = xc/wc, yc/wc, zc/wc, 1/wc
         return (xd, yd, zd, wd) 
     
-    def convertNDCModelToScreen(self, model, vertices, faces, normals, centers):
+    def convertNDCModelToScreen(self, model, vertices, faces, normals, centers, tempFaces):
         screenModel = model.screenModel
         
         screenModel.faces = faces
         screenModel.normals = normals
         screenModel.centers = centers
         
-        screenModel.vertices = [self.convertNDCCoordToScreen(coord)
-                                   for coord in vertices]
+        vertexCache = set()
+        for face in faces:
+            for idx in face:
+                if idx in vertexCache:
+                    pass
+                else:
+                    vertexCache.add(idx)
+            
+        screenModel.vertices = []       
+        for vIdx, coord in enumerate(vertices):
+            if vIdx+1 in vertexCache:
+                screenModel.vertices.append(self.convertNDCCoordToScreen(coord))
+            else:
+                screenModel.vertices.append(None)
+        
+        
+        
+        screenModel.tempFaces = [[self.convertNDCCoordToScreen(coord)
+                                   for coord in tempFace] for tempFace in tempFaces]
         return screenModel
     
     def convertNDCCoordToScreen(self, coord):
