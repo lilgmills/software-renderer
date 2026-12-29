@@ -11,7 +11,7 @@ class Renderer:
         self.models = list(models)
         self.screen = Viewport()
         
-        self.lighting = Lighting()
+        self.lighting = Lighting(baseColor=(148, 15, 129))
         
         self.framerate = 100
         self.tick = 1000 // self.framerate
@@ -84,8 +84,8 @@ class Renderer:
             
             diffuseT = diffuseLightIntensity(primitive["normal"], self.lighting.lightDirection)
             
-            if(diffuseT < 0): surfaceColor = self.lighting.baseColor
-            else: surfaceColor = interpolateColors(self.lighting.baseColor, self.lighting.diffuseLightColor, diffuseT)
+            if(.8*(diffuseT + .25) < 0): surfaceColor = self.lighting.baseColor
+            else: surfaceColor = interpolateColors(self.lighting.baseColor, self.lighting.diffuseLightColor, .8*(diffuseT + .25))
 
             
             # Specular highlight
