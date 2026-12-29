@@ -6,6 +6,8 @@ class Model:
         self.faces = objData["faces"]
         self.normals = normals
         self.centers = centers
+        self.tempVertices = []
+        self.tempFaces = []
         # self.culledNormals = []
         # self.culledCenters = []
         if parent == None:

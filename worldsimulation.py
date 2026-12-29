@@ -20,7 +20,9 @@ class WorldLocation:
 
 class World:
     def __init__(self, *models):
-        self.models = [WorldLocation(model, model.origin).intoWorldSpace() for model in models]
+        self.models = [
+            WorldLocation(model, model.origin).intoWorldSpace() for model in models
+            ]
         self.camera = Camera(position=(0, 5, 25), orientation=(1, 0, 0, 0))
         self.renderer = Renderer(self.camera, *self.models)
     

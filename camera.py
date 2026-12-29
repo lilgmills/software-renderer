@@ -3,7 +3,7 @@ from math import sin
 from quaternion import Quaternion, qMult, conjugation, invConjugation
 
 class Camera:
-    def __init__(self, position=(0, 5, 25), orientation=(1, 0, 0, 0)):
+    def __init__(self, position=(0, 5, 25), orientation=(0, 0, 0, -1)):
         self.position = {
                 "x":position[0],
                 "y":position[1],

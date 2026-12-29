@@ -39,10 +39,19 @@ class Renderer:
                                                            faces=model.viewModel.faces,
                                                            normals=model.viewModel.normals,
                                                            centers=model.viewModel.centers)
-          
+            
+            # clip near faces, then transform to clip space and do the other planes
+            model.culledModel = self.generateTemporaryGeometry(model,
+                                                                vertices=model.viewModel.vertices,
+                                                                faces=model.culledModel.faces,
+                                                                normals=model.culledModel.normals,
+                                                                centers=model.culledModel.centers)
+            
             model.clipSpaceModel = self.convertViewModelToClipSpace(model,
-                                                                    vertices=model.viewModel.vertices)
-            # TODO plane clipping goes here
+                                                                    vertices=model.culledModel.vertices)
+            
+            
+            
             model.ndcModel = self.convertClipModelToNDC(model,
                                                         vertices=model.clipSpaceModel.vertices)
             model.screenModel = self.convertNDCModelToScreen(model,
@@ -180,6 +189,57 @@ class Renderer:
         dotProduct = sum(u*-v for u, v in zip(normal, centerNormed))
         return dotProduct <= 0
     
+    def generateTemporaryGeometry(self, model, vertices, faces, normals, centers):
+        nv = -self.camera.nearClip
+        
+        model.culledModel.vertices = vertices
+        for face, normal, center in zip(faces, normals, centers):
+            idx1, idx2, idx3 = [i - 1 for i in face]
+            vertex1 = {
+                "vertex": vertices[idx1],
+                "index" : idx1,
+                "OOB": False,
+                } 
+            vertex2 = {
+                "vertex" : vertices[idx2],
+                "index" : idx2,
+                "OOB" : False
+                }
+            vertex3 = {
+                "vertex" : vertices[idx3],
+                "index" : idx3,
+                "OOB" : False
+                }
+            
+            for vertex in [vertex1, vertex2, vertex3]:
+                if vertex["vertex"][2] > nv:
+                    vertex["OOB"] = True
+            
+            outBounds = [vertex for vertex in [vertex1, vertex2, vertex3] if vertex["OOB"]]
+            inBounds = [vertex for vertex in [vertex1, vertex2, vertex3] if not vertex["OOB"]]
+            countOOB = len(outBounds)
+            
+            if countOOB == 0:
+                pass
+            if countOOB == 1:
+                model.culledModel = self.replaceOneTriangle(*outBounds, *inBounds, face, model)
+            if countOOB == 2:
+                model.culledmodel = self.replaceTwoTriangles(*outBounds, *inBounds, face, model)
+            if countOOB == 3:
+                # If we don't do all of this, the indices will be messed up later
+                model.culledModel.faces.remove(face)
+                model.culledModel.normals.remove(normal)
+                model.culledModel.centers.remove(center)
+         
+        return model.culledModel
+    
+    def replaceOneTriangle(self, outBounds, inBounds1, inBounds2, face, model):
+
+        return model.culledModel
+    
+    def replaceTwoTriangles(self, outBounds1, outBounds2, inBounds, face, model):
+        return model.culledModel
+    
     def convertViewModelToClipSpace(self, model, vertices):
         clipSpaceModel = model.clipSpaceModel       
         
@@ -200,11 +260,14 @@ class Renderer:
         zFocal = self.camera.zFocal
         xc = zFocal * xv / (wvp / 2)
         yc = zFocal * yv / (hvp / 2)
+        # zc = ((fv + nv) / (fv - nv)) * (zv - nv) - nv
         zc = -((fv + nv) / (fv - nv)) * zv - (2 * fv * nv) / (fv - nv)
         wc = -zv
         
         return (xc, yc, zc, wc)
     
+    
+        
     def convertClipModelToNDC(self, model, vertices):
         ndcModel = model.ndcModel
         
