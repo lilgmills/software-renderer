@@ -57,13 +57,15 @@ class Renderer:
             model.ndcModel = self.convertClipModelToNDC(model,
                                                         vertices=model.clipSpaceModel.vertices,
                                                         faces=model.clipSpaceModel.faces,
-                                                        tempFaces=model.clipSpaceModel.tempFaces)
+                                                        tempFaces=model.clipSpaceModel.tempFaces,
+                                                        vertexCache = model.clipSpaceModel.vertexCache)
             model.screenModel = self.convertNDCModelToScreen(model,
                                                              vertices=model.ndcModel.vertices,
                                                              faces=model.culledModel.faces,
                                                              normals=model.culledModel.normals,
                                                              centers=model.culledModel.centers,
-                                                             tempFaces=model.ndcModel.tempFaces)
+                                                             tempFaces=model.ndcModel.tempFaces,
+                                                             vertexCache=model.ndcModel.vertexCache)
         def createDepthBufferForAllTris(models):
             allPrimitives = []
             for model in models:
@@ -362,17 +364,17 @@ class Renderer:
         # this is where we need to start iterating over faces, because some vertices will not survive clipping
         # we're just going to drop in a placeholder "None" for vertices that need to be clipped
 
-        vertexCache = set()
+        clipSpaceModel.vertexCache = set()
         for face in faces:
             for idx in face:
-                if idx in vertexCache:
+                if idx in clipSpaceModel.vertexCache:
                     pass
                 else:
-                    vertexCache.add(idx)
+                    clipSpaceModel.vertexCache.add(idx)
         
         clipSpaceModel.vertices = []
         for vIdx, coord in enumerate(vertices):
-            if vIdx+1 in vertexCache:
+            if vIdx+1 in clipSpaceModel.vertexCache:
                 clipSpaceModel.vertices.append(self.convertViewSpaceCoordToClipSpace(coord))
             else:
                 clipSpaceModel.vertices.append(None)
@@ -402,8 +404,9 @@ class Renderer:
     
     
         
-    def convertClipModelToNDC(self, model, vertices, faces, tempFaces):
+    def convertClipModelToNDC(self, model, vertices, faces, tempFaces, vertexCache):
         ndcModel = model.ndcModel       
+        ndcModel.vertexCache = vertexCache
         
         ndcModel.vertices = [self.convertClipSpaceCoordToNDC(coord) if coord is not None else None for coord in vertices]
         
@@ -416,27 +419,35 @@ class Renderer:
         xd, yd, zd, wd = xc/wc, yc/wc, zc/wc, 1/wc
         return (xd, yd, zd, wd) 
     
-    def convertNDCModelToScreen(self, model, vertices, faces, normals, centers, tempFaces):
+    def convertNDCModelToScreen(self, model, vertices, faces, normals, centers, tempFaces, vertexCache):
         screenModel = model.screenModel
         
         screenModel.faces = faces
         screenModel.normals = normals
         screenModel.centers = centers
+        screenModel.vertexCache = vertexCache
         
-        vertexCache = set()
-        for face in faces:
-            for idx in face:
-                if idx in vertexCache:
-                    pass
-                else:
-                    vertexCache.add(idx)
-            
-        screenModel.vertices = []       
+        # vertexCache = set()
+        # for face in faces:
+        #     for idx in face:
+        #         if idx in vertexCache:
+        #             pass
+        #         else:
+        #             vertexCache.add(idx)
+        
+        
+        screenModel.vertices = []
         for vIdx, coord in enumerate(vertices):
-            if vIdx+1 in vertexCache:
+            if vIdx+1 in screenModel.vertexCache:
                 screenModel.vertices.append(self.convertNDCCoordToScreen(coord))
             else:
                 screenModel.vertices.append(None)
+        # screenModel.vertices = []       
+        # for vIdx, coord in enumerate(vertices):
+        #     if vIdx+1 in vertexCache:
+        #         screenModel.vertices.append(self.convertNDCCoordToScreen(coord))
+        #     else:
+        #         screenModel.vertices.append(None)
         
         
         

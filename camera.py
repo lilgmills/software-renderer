@@ -23,7 +23,7 @@ class Camera:
         self.widthViewPlane = 2*sin(self.halfFOV)
         self.heightViewPlane = self.widthViewPlane / self.aspectRatio
         
-        self.nearClip = 1.2
+        self.nearClip = 4
         self.farClip = 45
         
         self.baseForward = Quaternion(0, 0, 0, -1)

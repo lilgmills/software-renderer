@@ -10,6 +10,7 @@ class Model:
         self.tempFaces = []
         self.tempNormals = []
         self.tempCenters = []
+        self.vertexCache = set()
         # self.culledNormals = []
         # self.culledCenters = []
         if parent == None:
