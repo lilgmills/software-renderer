@@ -5,7 +5,7 @@ from math import sqrt
 class Lighting:
     def __init__(self, baseColor=(173,22,152)):
         self.baseColor = Color(*baseColor)
-        self.lightDirection = (sqrt(3)/3,sqrt(3)/3,sqrt(3)/3)
+        self.lightDirection = (-sqrt(3)/3,sqrt(3)/3,sqrt(3)/3)
         self.diffuseLightColor = Color(235,176,226)
         self.specularHighlightColor = Color(255,255,255)
         
@@ -34,9 +34,9 @@ def dotProduct(n1, n2):
     return sum(u*v for u, v in zip(n1, n2))
 
 def diffuseLightIntensity(normal, lightDirection):
-    return dotProduct(normal, lightDirection)
+    return dotProduct(normal, normalize(lightDirection))
     
 def specularLightIntensity(directionToCenter, lightDirection, normal):
-    maxSpecularDirection = normalize(vecAverage(directionToCenter, lightDirection))
+    maxSpecularDirection = normalize(vecAverage(directionToCenter, normalize(lightDirection)))
     cosine = dotProduct(maxSpecularDirection, normal)
     return cosine

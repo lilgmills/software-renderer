@@ -1,5 +1,5 @@
 from math import pi as PI
-from math import sin
+from math import sin, tan
 from quaternion import Quaternion, qMult, conjugation, invConjugation
 
 class Camera:
@@ -17,14 +17,14 @@ class Camera:
                 "uz":orientation[3],
             }
         
-        self.halfFOV = PI/4
+        self.halfFOV = 2*PI/9
         self.aspectRatio = 16/9
-        self.zFocal = 1
-        self.widthViewPlane = 2*sin(self.halfFOV)
+        self.zFocal = .1
+        self.widthViewPlane = 2*tan(self.halfFOV)*self.zFocal
         self.heightViewPlane = self.widthViewPlane / self.aspectRatio
         
-        self.nearClip = 4
-        self.farClip = 45
+        self.nearClip = .3
+        self.farClip = 100
         
         self.baseForward = Quaternion(0, 0, 0, -1)
         

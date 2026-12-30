@@ -3,8 +3,8 @@ from quaternion import Quaternion, conjugation, qMult
 
 def on_key_press(camera):
     def handler(event):
-        speed = .15
-        rotation = .015
+        speed = .2
+        rotation = .0225
         if event.char == "w":
             baseForward = camera.baseForward
             cameraOrientationQuaternion = camera.orientationQuaternion()
