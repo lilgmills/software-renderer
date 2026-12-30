@@ -21,12 +21,9 @@ class Renderer:
         self.screen.canvas.bind("<KeyPress>", on_key_press(self.camera))
         self.render()
         self.screen.window.mainloop()
-            
-    def render(self):
-        self.screen.canvas.delete("all")
-        self.screen.canvas.create_image(0, 0, anchor="nw", image=self.screen.tk_image)
-        
-        for model in self.models:
+    
+    def renderModelsToScreenCoordinates(self, models):
+        for model in models:
             model.viewModel = self.convertWorldModelToViewSpace(model,
                                                                 vertices=model.worldModel.vertices)
             
@@ -65,52 +62,63 @@ class Renderer:
                                                              centers=model.culledModel.centers,
                                                              
                                                              vertexCache=model.ndcModel.vertexCache)
-        def createDepthBufferForAllTris(models):
-            allPrimitives = []
-            for model in models:
-                for face, normal, center in zip(model.screenModel.faces,
-                                                model.screenModel.normals,
-                                                model.screenModel.centers):
-                    allPrimitives.append(
-                        {
-                            "vertices" : model.screenModel.vertices,
-                            "face" : face,
-                            "normal" : normal,
-                            "center" : center,
-                        }
-                    )
-            return allPrimitives
+          
+    def createDepthBufferForAllTris(self, models):
+        allPrimitives = []
+        for model in models:
+            for face, normal, center in zip(model.screenModel.faces,
+                                            model.screenModel.normals,
+                                            model.screenModel.centers):
+                allPrimitives.append(
+                    {
+                        "vertices" : model.screenModel.vertices,
+                        "face" : face,
+                        "normal" : normal,
+                        "center" : center,
+                    }
+                )
+        return allPrimitives
+    
+    
+    def screenRenderPrimitive(self, primitive):
+        idx1 = primitive["face"][0] - 1
+        idx2 = primitive["face"][1] - 1
+        idx3 = primitive["face"][2] - 1
         
-        depthBuffer = createDepthBufferForAllTris(self.models)
+        vertex1 = primitive["vertices"][idx1]
+        vertex2 = primitive["vertices"][idx2]
+        vertex3 = primitive["vertices"][idx3]
+        
+        diffuseT = diffuseLightIntensity(primitive["normal"], self.lighting.lightDirection)
+        
+        if(.8*(diffuseT + .25) < 0): surfaceColor = self.lighting.baseColor
+        else: surfaceColor = interpolateColors(self.lighting.baseColor, self.lighting.diffuseLightColor, .8*(diffuseT + .25))
+
+        
+        # Specular highlight
+        centerPos = primitive["center"]
+        normalCenter = normalize([-x for x in centerPos])
+                    
+        specularT = specularLightIntensity(normalCenter, self.lighting.lightDirection, primitive["normal"])
+        if(specularT > 0): surfaceColor = interpolateColors(surfaceColor, self.lighting.specularHighlightColor, specularT**12)
+        
+        self.screen.tri(vertex1, vertex2, vertex3, faceColor=surfaceColor.x)
+    
+    def render(self):
+        self.screen.canvas.delete("all")
+        self.screen.canvas.create_image(0, 0, anchor="nw", image=self.screen.tk_image)
+        
+        self.renderModelsToScreenCoordinates(self.models)
+
+        depthBuffer = self.createDepthBufferForAllTris(self.models)
         
         def sortByZ(primitive):
             return primitive["center"][2]
         
         depthBuffer.sort(key=sortByZ)
+        
         for primitive in depthBuffer:
-            
-            idx1 = primitive["face"][0] - 1
-            idx2 = primitive["face"][1] - 1
-            idx3 = primitive["face"][2] - 1
-            
-            vertex1 = primitive["vertices"][idx1]
-            vertex2 = primitive["vertices"][idx2]
-            vertex3 = primitive["vertices"][idx3]
-            
-            diffuseT = diffuseLightIntensity(primitive["normal"], self.lighting.lightDirection)
-            
-            if(.8*(diffuseT + .25) < 0): surfaceColor = self.lighting.baseColor
-            else: surfaceColor = interpolateColors(self.lighting.baseColor, self.lighting.diffuseLightColor, .8*(diffuseT + .25))
-
-            
-            # Specular highlight
-            centerPos = primitive["center"]
-            normalCenter = normalize([-x for x in centerPos])
-                       
-            specularT = specularLightIntensity(normalCenter, self.lighting.lightDirection, primitive["normal"])
-            if(specularT > 0): surfaceColor = interpolateColors(surfaceColor, self.lighting.specularHighlightColor, specularT**12)
-            
-            self.screen.tri(vertex1, vertex2, vertex3, faceColor=surfaceColor.x)
+            self.screenRenderPrimitive(primitive)
             
         self.screen.canvas.after(self.tick, self.render)
         
