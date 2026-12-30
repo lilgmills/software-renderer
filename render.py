@@ -110,6 +110,24 @@ class Renderer:
             if(specularT > 0): surfaceColor = interpolateColors(surfaceColor, self.lighting.specularHighlightColor, specularT**12)
             
             self.screen.tri(vertex1, vertex2, vertex3, faceColor=surfaceColor.x)
+        
+        for tempFace, tempNormal, tempCenter in zip(model.screenModel.tempFaces, model.tempNormals, model.tempCenters):
+            vertex1, vertex2, vertex3 = tempFace
+            
+            diffuseT = diffuseLightIntensity(tempNormal, self.lighting.lightDirection)
+            
+            if(.8*(diffuseT + .25) < 0): surfaceColor = self.lighting.baseColor
+            else: surfaceColor = interpolateColors(self.lighting.baseColor, self.lighting.diffuseLightColor, .8*(diffuseT + .25))
+
+            
+            # Specular highlight
+            centerPos = tempCenter
+            normalCenter = normalize([-x for x in centerPos])
+                       
+            specularT = specularLightIntensity(normalCenter, self.lighting.lightDirection, tempNormal)
+            if(specularT > 0): surfaceColor = interpolateColors(surfaceColor, self.lighting.specularHighlightColor, specularT**12)
+            
+            self.screen.tri(vertex1, vertex2, vertex3, faceColor=surfaceColor.x)
             
         self.screen.canvas.after(self.tick, self.render)
         
@@ -202,6 +220,8 @@ class Renderer:
         model.culledModel.centers = []
         
         model.culledModel.tempFaces = []
+        model.culledModel.tempNormals = []
+        model.culledModel.tempCenters = []
         
         
         for face, normal, center in zip(faces, normals, centers):
@@ -237,7 +257,7 @@ class Renderer:
                 model.culledModel.normals.append(normal)
                 model.culledModel.centers.append(center)
             if countOOB == 1:
-                model.culledModel = self.replaceTwoTriangles(*outBounds, *inBounds, nv, face, model)
+                model.culledModel = self.replaceTwoTriangles(*outBounds, *inBounds, nv, face, normal, center, model)
             # if countOOB == 2:
             #     model.culledmodel = self.replaceTwoTriangles(*outBounds, *inBounds, face, model)
             if countOOB == 3:
@@ -249,8 +269,9 @@ class Renderer:
         # when t is 0, we get v1. when t is 1, we get v2
         return tuple((u + (v - u)*t for u, v in zip(v1,v2)))
     
-    def replaceTwoTriangles(self, outBounds, inBounds1, inBounds2, zPlane, face, model):
+    def replaceTwoTriangles(self, outBounds, inBounds1, inBounds2, zPlane, face, normal, center, model):
         tempVertices = []
+        
         for inBoundsVert in [inBounds1, inBounds2]:
             t = (zPlane - inBoundsVert["vertex"][2])/(outBounds["vertex"][2] - inBoundsVert["vertex"][2])
             newVertex = {
@@ -286,6 +307,13 @@ class Renderer:
         
         model.culledModel.tempFaces.append(tempFace1)
         model.culledModel.tempFaces.append(tempFace2)
+        
+        
+        # these are the only things we attach to the model itself
+        model.tempNormals.append(normal)
+        model.tempNormals.append(normal)
+        model.tempCenters.append(center)
+        model.tempCenters.append(center)
         
         return model.culledModel
     
@@ -377,6 +405,8 @@ class Renderer:
         
         screenModel.tempFaces = [[self.convertNDCCoordToScreen(coord)
                                    for coord in tempFace] for tempFace in tempFaces]
+        
+        print(screenModel.tempFaces)
         return screenModel
     
     def convertNDCCoordToScreen(self, coord):

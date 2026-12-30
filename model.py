@@ -8,6 +8,8 @@ class Model:
         self.centers = centers
         self.tempVertices = []
         self.tempFaces = []
+        self.tempNormals = []
+        self.tempCenters = []
         # self.culledNormals = []
         # self.culledCenters = []
         if parent == None:
