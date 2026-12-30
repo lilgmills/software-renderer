@@ -258,8 +258,8 @@ class Renderer:
                 model.culledModel.centers.append(center)
             if countOOB == 1:
                 model.culledModel = self.replaceTwoTriangles(*outBounds, *inBounds, nv, face, normal, center, model)
-            # if countOOB == 2:
-            #     model.culledmodel = self.replaceTwoTriangles(*outBounds, *inBounds, face, model)
+            if countOOB == 2:
+                model.culledmodel = self.replaceOneTriangle(*outBounds, *inBounds, nv, face, normal, center, model)
             if countOOB == 3:
                 pass
          
@@ -317,7 +317,44 @@ class Renderer:
         
         return model.culledModel
     
-    def replaceOneTriangle(self, outBounds1, outBounds2, inBounds, zPlane, face, model):
+    def replaceOneTriangle(self, outBounds1, outBounds2, inBounds, zPlane, face, normal, center, model):
+        tempVertices = []
+        
+        for outBoundsVert in [outBounds1, outBounds2]:
+            t = (zPlane - inBounds["vertex"][2])/(outBoundsVert["vertex"][2] - inBounds["vertex"][2])
+            
+            newVertex = {
+                "vertex" : self.interpolation(inBounds["vertex"], outBoundsVert["vertex"], t),
+                "index" : outBoundsVert["index"]
+            }
+            
+            tempVertices.append(newVertex)
+        
+        # rotating the face so that the in bounds vertex comes first
+        temporaryFace = list(face)
+        while inBounds["index"] is not temporaryFace[0] - 1:
+            tmp = temporaryFace[0]
+            temporaryFace[0] = temporaryFace[1]
+            temporaryFace[1] = temporaryFace[2]
+            temporaryFace[2] = tmp
+            
+        # finding the counter-clockwise order of the vertices
+        # the vertex order now goes (inBounds, outBoundsVertex1, outBoundsVertex2)
+        outBoundsVertex1 = outBounds1 if outBounds1["index"] == temporaryFace[1] - 1 else outBounds2
+        outBoundsVertex2 = outBounds1 if outBounds1["index"] == temporaryFace[2] - 1 else outBounds2
+
+        
+        # this ensures that tempVertex1 is the point interpolated between inBounds and the outBounds1 point
+        # etc.
+        tempVertex1 = tempVertices[0] if tempVertices[0]["index"] == outBoundsVertex1["index"] else tempVertices[1]
+        tempVertex2 = tempVertices[0] if tempVertices[0]["index"] == outBoundsVertex2["index"] else tempVertices[1]
+        
+        tempFace = (inBounds["vertex"], tempVertex1["vertex"], tempVertex2["vertex"])
+        
+        model.culledModel.tempFaces.append(tempFace)
+        model.tempNormals.append(normal)
+        model.tempCenters.append(center)
+        
         return model.culledModel
     
     def convertViewModelToClipSpace(self, model, vertices, faces, tempFaces):
@@ -406,7 +443,7 @@ class Renderer:
         screenModel.tempFaces = [[self.convertNDCCoordToScreen(coord)
                                    for coord in tempFace] for tempFace in tempFaces]
         
-        print(screenModel.tempFaces)
+        # print(screenModel.tempFaces)
         return screenModel
     
     def convertNDCCoordToScreen(self, coord):
