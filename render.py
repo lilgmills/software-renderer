@@ -48,23 +48,22 @@ class Renderer:
                                                                 centers=model.culledModel.centers)
             
             model.clipSpaceModel = self.convertViewModelToClipSpace(model,
-                                                                    vertices=model.viewModel.vertices,
-                                                                    faces=model.culledModel.faces,
-                                                                    tempFaces=model.culledModel.tempFaces)
+                                                                    vertices=model.culledModel.vertices,
+                                                                    faces=model.culledModel.faces)
             
             
             
             model.ndcModel = self.convertClipModelToNDC(model,
                                                         vertices=model.clipSpaceModel.vertices,
                                                         faces=model.clipSpaceModel.faces,
-                                                        tempFaces=model.clipSpaceModel.tempFaces,
+                                                        
                                                         vertexCache = model.clipSpaceModel.vertexCache)
             model.screenModel = self.convertNDCModelToScreen(model,
                                                              vertices=model.ndcModel.vertices,
                                                              faces=model.culledModel.faces,
                                                              normals=model.culledModel.normals,
                                                              centers=model.culledModel.centers,
-                                                             tempFaces=model.ndcModel.tempFaces,
+                                                             
                                                              vertexCache=model.ndcModel.vertexCache)
         def createDepthBufferForAllTris(models):
             allPrimitives = []
@@ -109,24 +108,6 @@ class Renderer:
             normalCenter = normalize([-x for x in centerPos])
                        
             specularT = specularLightIntensity(normalCenter, self.lighting.lightDirection, primitive["normal"])
-            if(specularT > 0): surfaceColor = interpolateColors(surfaceColor, self.lighting.specularHighlightColor, specularT**12)
-            
-            self.screen.tri(vertex1, vertex2, vertex3, faceColor=surfaceColor.x)
-        
-        for tempFace, tempNormal, tempCenter in zip(model.screenModel.tempFaces, model.tempNormals, model.tempCenters):
-            vertex1, vertex2, vertex3 = tempFace
-            
-            diffuseT = diffuseLightIntensity(tempNormal, self.lighting.lightDirection)
-            
-            if(.8*(diffuseT + .25) < 0): surfaceColor = self.lighting.baseColor
-            else: surfaceColor = interpolateColors(self.lighting.baseColor, self.lighting.diffuseLightColor, .8*(diffuseT + .25))
-
-            
-            # Specular highlight
-            centerPos = tempCenter
-            normalCenter = normalize([-x for x in centerPos])
-                       
-            specularT = specularLightIntensity(normalCenter, self.lighting.lightDirection, tempNormal)
             if(specularT > 0): surfaceColor = interpolateColors(surfaceColor, self.lighting.specularHighlightColor, specularT**12)
             
             self.screen.tri(vertex1, vertex2, vertex3, faceColor=surfaceColor.x)
@@ -217,13 +198,10 @@ class Renderer:
     def generateTemporaryGeometry(self, model, vertices, faces, normals, centers):
         nv = -self.camera.nearClip
         
+        model.culledModel.vertices = vertices
         model.culledModel.faces = []
         model.culledModel.normals = []
         model.culledModel.centers = []
-        
-        model.culledModel.tempFaces = []
-        model.culledModel.tempNormals = []
-        model.culledModel.tempCenters = []
         
         
         for face, normal, center in zip(faces, normals, centers):
@@ -259,9 +237,21 @@ class Renderer:
                 model.culledModel.normals.append(normal)
                 model.culledModel.centers.append(center)
             if countOOB == 1:
-                model.culledModel = self.replaceTwoTriangles(*outBounds, *inBounds, nv, face, normal, center, model)
+                model.culledModel = self.replaceTwoTriangles(*outBounds,
+                                                             *inBounds,
+                                                             nv,
+                                                             face,
+                                                             normal,
+                                                             center,
+                                                             model)
             if countOOB == 2:
-                model.culledmodel = self.replaceOneTriangle(*outBounds, *inBounds, nv, face, normal, center, model)
+                model.culledmodel = self.replaceOneTriangle(*outBounds,
+                                                            *inBounds,
+                                                            nv,
+                                                            face,
+                                                            normal,
+                                                            center,
+                                                            model)
             if countOOB == 3:
                 pass
          
@@ -271,7 +261,7 @@ class Renderer:
         # when t is 0, we get v1. when t is 1, we get v2
         return tuple((u + (v - u)*t for u, v in zip(v1,v2)))
     
-    def replaceTwoTriangles(self, outBounds, inBounds1, inBounds2, zPlane, face, normal, center, model):
+    def createInterpolatedVerticesForTwoInBounds(self, inBounds1, inBounds2, outBounds, zPlane):
         tempVertices = []
         
         for inBoundsVert in [inBounds1, inBounds2]:
@@ -281,85 +271,132 @@ class Renderer:
                 "index" : inBoundsVert["index"]
             }
             tempVertices.append(newVertex)
-        
-        # rotating the face so that the out of bounds vertex comes first
+        return tempVertices
+    
+    def rotateFaceToOutBoundsfirst(self, face, outBounds):
         temporaryFace = list(face)
         while outBounds["index"] is not temporaryFace[0] - 1:
             tmp = temporaryFace[0]
             temporaryFace[0] = temporaryFace[1]
             temporaryFace[1] = temporaryFace[2]
             temporaryFace[2] = tmp
-            
+        return temporaryFace
+    
+    def orientTemporaryVerticesWithInBoundsVertices(self, inBounds1, inBounds2, tempVertices, temporaryFace):
         # finding the counter-clockwise order of the vertices
         inBoundsVertices = [inBounds1, inBounds2]
         inBoundsVertex1 = [v for v in inBoundsVertices if v["index"] == temporaryFace[1] - 1][0]
         inBoundsVertex2 = [v for v in inBoundsVertices if v["index"] == temporaryFace[2] - 1][0]
-        
         # face = (outBounds, inBoundsVertex1, inBoundsVertex2)
-        
-        # we will not be storing indices for temporary faces, just straight up vertex data
         
         # this ensures that tempVertex1 is the point interpolated between inBounds1 and the outbounds point
         # etc.
         tempVertex1 = tempVertices[0] if tempVertices[0]["index"] is inBoundsVertex1["index"] else tempVertices[1]
         tempVertex2 = tempVertices[0] if tempVertices[0]["index"] is inBoundsVertex2["index"] else tempVertices[1]
         
-        tempFace1 = (inBoundsVertex1["vertex"], inBoundsVertex2["vertex"], tempVertex2["vertex"])
-        tempFace2 = (inBoundsVertex1["vertex"], tempVertex2["vertex"], tempVertex1["vertex"])
+        return [inBoundsVertex1, inBoundsVertex2, tempVertex1, tempVertex2]
+    
+    
+    def orientFaces(self, inBoundsVertex1, inBoundsVertex2, tempVertex1, tempVertex2):
+        tempFace1 = (inBoundsVertex1, inBoundsVertex2, tempVertex2)
+        tempFace2 = (inBoundsVertex1, tempVertex2, tempVertex1)
         
-        model.culledModel.tempFaces.append(tempFace1)
-        model.culledModel.tempFaces.append(tempFace2)
+        return [tempFace1, tempFace2]
+    
+    def replaceTwoTriangles(self, outBounds, inBounds1, inBounds2, zPlane, face, normal, center, model):
+        tempVertices = self.createInterpolatedVerticesForTwoInBounds(inBounds1, inBounds2, outBounds, zPlane)
         
+        # rotating the face so that the out of bounds vertex comes first
+        temporaryFace = self.rotateFaceToOutBoundsfirst(face, outBounds)
+            
+        inBoundsVertex1, inBoundsVertex2, tempVertex1, tempVertex2 = self.orientTemporaryVerticesWithInBoundsVertices(inBounds1, inBounds2, tempVertices, temporaryFace)
         
-        # these are the only things we attach to the model itself
-        model.tempNormals.append(normal)
-        model.tempNormals.append(normal)
-        model.tempCenters.append(center)
-        model.tempCenters.append(center)
+        model.culledModel.vertices.append(tempVertex1["vertex"])
+        vIdx1 = len(model.culledModel.vertices)
+        model.culledModel.vertices.append(tempVertex2["vertex"])
+        vIdx2 = vIdx1 + 1
         
+        tempFace1 = (inBoundsVertex1["index"] + 1, inBoundsVertex2["index"] + 1, vIdx2)
+        tempFace2 = (inBoundsVertex1["index"] + 1, vIdx2, vIdx1)
+        
+        model.culledModel.faces.append(tempFace1)
+        model.culledModel.normals.append(normal)
+        model.culledModel.centers.append(center)
+                
+        model.culledModel.faces.append(tempFace2)
+        model.culledModel.normals.append(normal)
+        model.culledModel.centers.append(center)
+                
         return model.culledModel
     
-    def replaceOneTriangle(self, outBounds1, outBounds2, inBounds, zPlane, face, normal, center, model):
+    def createInterpolatedVerticesForOneInBounds(self, inBounds, outBounds1, outBounds2, zPlane):
         tempVertices = []
-        
         for outBoundsVert in [outBounds1, outBounds2]:
             t = (zPlane - inBounds["vertex"][2])/(outBoundsVert["vertex"][2] - inBounds["vertex"][2])
-            
             newVertex = {
                 "vertex" : self.interpolation(inBounds["vertex"], outBoundsVert["vertex"], t),
                 "index" : outBoundsVert["index"]
             }
-            
             tempVertices.append(newVertex)
-        
-        # rotating the face so that the in bounds vertex comes first
+        return tempVertices
+    
+    def rotateFaceToInBoundsfirst(self, face, inBounds):
         temporaryFace = list(face)
         while inBounds["index"] is not temporaryFace[0] - 1:
             tmp = temporaryFace[0]
             temporaryFace[0] = temporaryFace[1]
             temporaryFace[1] = temporaryFace[2]
             temporaryFace[2] = tmp
-            
+        return temporaryFace
+    
+    def orientTemporaryVerticesWithOutBoundsVertices(self, outBounds1, outBounds2, tempVertices, temporaryFace):
         # finding the counter-clockwise order of the vertices
-        # the vertex order now goes (inBounds, outBoundsVertex1, outBoundsVertex2)
-        outBoundsVertex1 = outBounds1 if outBounds1["index"] == temporaryFace[1] - 1 else outBounds2
-        outBoundsVertex2 = outBounds1 if outBounds1["index"] == temporaryFace[2] - 1 else outBounds2
-
+        outBoundsVertices = [outBounds1, outBounds2]
+        outBoundsVertex1 = [v for v in outBoundsVertices if v["index"] == temporaryFace[1] - 1][0]
+        outBoundsVertex2 = [v for v in outBoundsVertices if v["index"] == temporaryFace[2] - 1][0]
+        # face = (outBounds, inBoundsVertex1, inBoundsVertex2)
         
-        # this ensures that tempVertex1 is the point interpolated between inBounds and the outBounds1 point
+        # this ensures that tempVertex1 is the point interpolated between inBounds1 and the outbounds point
         # etc.
-        tempVertex1 = tempVertices[0] if tempVertices[0]["index"] == outBoundsVertex1["index"] else tempVertices[1]
-        tempVertex2 = tempVertices[0] if tempVertices[0]["index"] == outBoundsVertex2["index"] else tempVertices[1]
+        tempVertex1 = tempVertices[0] if tempVertices[0]["index"] is outBoundsVertex1["index"] else tempVertices[1]
+        tempVertex2 = tempVertices[0] if tempVertices[0]["index"] is outBoundsVertex2["index"] else tempVertices[1]
         
-        tempFace = (inBounds["vertex"], tempVertex1["vertex"], tempVertex2["vertex"])
+        return [outBoundsVertex1, outBoundsVertex2, tempVertex1, tempVertex2]
+    
+    
+    def orientFaces(self, inBoundsVertex1, inBoundsVertex2, tempVertex1, tempVertex2):
+        tempFace1 = (inBoundsVertex1, inBoundsVertex2, tempVertex2)
+        tempFace2 = (inBoundsVertex1, tempVertex2, tempVertex1)
         
-        model.culledModel.tempFaces.append(tempFace)
-        model.tempNormals.append(normal)
-        model.tempCenters.append(center)
+        return [tempFace1, tempFace2]
+    
+    def replaceOneTriangle(self, outBounds1, outBounds2, inBounds, zPlane, face, normal, center, model):
+        tempVertices = self.createInterpolatedVerticesForOneInBounds(inBounds, outBounds1, outBounds2, zPlane)
+        
+        # rotating the face so that the in bounds vertex comes first
+        temporaryFace = self.rotateFaceToInBoundsfirst(face, inBounds)
+            
+        outBoundsVertex1, outBoundsVertex2, tempVertex1, tempVertex2 = self.orientTemporaryVerticesWithOutBoundsVertices(outBounds1, outBounds2, tempVertices, temporaryFace)
+        
+        model.culledModel.vertices.append(tempVertex1["vertex"])
+        vIdx1 = len(model.culledModel.vertices)
+        model.culledModel.vertices.append(tempVertex2["vertex"])
+        vIdx2 = vIdx1 + 1
+        
+        
+        tempFace = (inBounds["index"] + 1, vIdx1, vIdx2)
+        
+        model.culledModel.faces.append(tempFace)
+        model.culledModel.normals.append(normal)
+        model.culledModel.centers.append(center)
+        
+        # model.culledModel.tempFaces.append(tempFace)
+        # model.tempNormals.append(normal)
+        # model.tempCenters.append(center)
         
         return model.culledModel
     
-    def convertViewModelToClipSpace(self, model, vertices, faces, tempFaces):
+    def convertViewModelToClipSpace(self, model, vertices, faces):
         clipSpaceModel = model.clipSpaceModel       
         # this is where we need to start iterating over faces, because some vertices will not survive clipping
         # we're just going to drop in a placeholder "None" for vertices that need to be clipped
@@ -377,12 +414,7 @@ class Renderer:
             if vIdx+1 in clipSpaceModel.vertexCache:
                 clipSpaceModel.vertices.append(self.convertViewSpaceCoordToClipSpace(coord))
             else:
-                clipSpaceModel.vertices.append(None)
-        
-        clipSpaceModel.tempFaces = [[self.convertViewSpaceCoordToClipSpace(coord)
-                              for coord in face] for face in tempFaces]
-        
-        
+                clipSpaceModel.vertices.append(None)       
         return clipSpaceModel
     
     def convertViewSpaceCoordToClipSpace(self, coord):
@@ -404,14 +436,12 @@ class Renderer:
     
     
         
-    def convertClipModelToNDC(self, model, vertices, faces, tempFaces, vertexCache):
+    def convertClipModelToNDC(self, model, vertices, faces, vertexCache):
         ndcModel = model.ndcModel       
         ndcModel.vertexCache = vertexCache
         
         ndcModel.vertices = [self.convertClipSpaceCoordToNDC(coord) if coord is not None else None for coord in vertices]
         
-        ndcModel.tempFaces = [[self.convertClipSpaceCoordToNDC(coord)
-                                for coord in face] for face in tempFaces]
         return ndcModel
     
     def convertClipSpaceCoordToNDC(self, coord):
@@ -419,7 +449,7 @@ class Renderer:
         xd, yd, zd, wd = xc/wc, yc/wc, zc/wc, 1/wc
         return (xd, yd, zd, wd) 
     
-    def convertNDCModelToScreen(self, model, vertices, faces, normals, centers, tempFaces, vertexCache):
+    def convertNDCModelToScreen(self, model, vertices, faces, normals, centers, vertexCache):
         screenModel = model.screenModel
         
         screenModel.faces = faces
@@ -448,11 +478,6 @@ class Renderer:
         #         screenModel.vertices.append(self.convertNDCCoordToScreen(coord))
         #     else:
         #         screenModel.vertices.append(None)
-        
-        
-        
-        screenModel.tempFaces = [[self.convertNDCCoordToScreen(coord)
-                                   for coord in tempFace] for tempFace in tempFaces]
         
         # print(screenModel.tempFaces)
         return screenModel
