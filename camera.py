@@ -75,14 +75,6 @@ class Camera:
         dx, dy, dz = speed*direction[1], speed*direction[2], speed*direction[3]
         self.changePosition(dx, dy, dz)
     
-    
-    def moveBackward(self, speed):
-        baseForward = self.baseForward
-        cameraOrientationQuaternion = self.orientationQuaternion()
-        direction = conjugation(baseForward, cameraOrientationQuaternion).asList()
-        dx, dy, dz = -speed*direction[1], -speed*direction[2], -speed*direction[3]
-        self.changePosition(dx, dy, dz)  
-    
     def rotateRightAboutOrigin(self, rotation):
         x, y, z, = self.getPosition()
         w, ux, uy, uz = self.getOrientation()

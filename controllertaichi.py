@@ -1,16 +1,16 @@
 def on_key_press(camera, isPressed):
-    def handler(event):
+    def handler(key):
         speed = .2
         rotation = .0225
-        if event.key == "w" or isPressed(event.key) == "w":
+        if key == "w" or isPressed(key) == "w":
             camera.moveForward(speed)
             
-        elif event.key == "s" or isPressed(event.key) == "s":
+        elif key == "s" or isPressed(key) == "s":
             camera.moveForward(-speed)
         
-        elif event.key == "d" or isPressed(event.key) == "d":
+        elif key == "d" or isPressed(key) == "d":
             camera.rotateRightAboutOrigin(rotation)
             
-        elif event.key == "a" or isPressed(event.key) == "a":
+        elif key == "a" or isPressed(key) == "a":
             camera.rotateRightAboutOrigin(-rotation)
     return handler
