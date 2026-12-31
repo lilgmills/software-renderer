@@ -13,4 +13,7 @@ def on_key_press(camera):
             
         elif event.char == "a":
             camera.rotateRightAboutOrigin(-rotation)
+        
+        
+            
     return handler

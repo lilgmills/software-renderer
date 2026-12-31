@@ -7,18 +7,17 @@ class RendererTaichi(AdaptRenderer):
         super().__init__(camera, *models)
         
         self.screen = Viewport()
-        
-        
-        
 
-        while self.screen.window.running:
-            self.screen.canvas.set_background_color((0.1, 0.1, 0.15))
+        while self.screen.gui.running:
+                       
+            self.render()
             
-            self.screen.draw2DPrimitives()
-            
-            self.screen.window.show()
+            self.screen.gui.show()
             
             while self.screen.pressKeyEvent():
-                handler = on_key_press(camera)
-                handler(self.screen.window.event)
-                print(self.screen.window.event.key)
+                handler = on_key_press(camera, self.screen.isPressed)
+                handler(self.screen.gui.event)
+                # print(self.screen.gui.event.key)
+               
+    def render(self):
+        self.screen.create_image()
