@@ -19,7 +19,7 @@ class WorldLocation:
         return self.model
 
 class World:
-    def __init__(self, *models):
+    def __init__(self, *models, renderer=None):
         self.models = [
             {
                 "object": WorldLocation(model["object"], model["object"].origin).intoWorldSpace(),
@@ -28,7 +28,10 @@ class World:
                 for model in models
             ]
         self.camera = Camera(position=(0, 5, 25), orientation=(1, 0, 0, 0))
-        self.renderer = Renderer(self.camera, *self.models)
+        if renderer=="taichi":
+            pass
+        if renderer is None:    
+            self.renderer = Renderer(self.camera, *self.models)
     
     
         
