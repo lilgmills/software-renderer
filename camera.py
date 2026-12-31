@@ -1,5 +1,5 @@
 from math import pi as PI
-from math import sin, tan
+from math import sin, tan, cos
 from quaternion import Quaternion, qMult, conjugation, invConjugation
 
 class Camera:
@@ -68,6 +68,29 @@ class Camera:
         uz = self.orientation["uz"]
         return (w, ux, uy, uz)
     
+    def moveForward(self, speed):
+        baseForward = self.baseForward
+        cameraOrientationQuaternion = self.orientationQuaternion()
+        direction = conjugation(baseForward, cameraOrientationQuaternion).asList()
+        dx, dy, dz = speed*direction[1], speed*direction[2], speed*direction[3]
+        self.changePosition(dx, dy, dz)
     
+    
+    def moveBackward(self, speed):
+        baseForward = self.baseForward
+        cameraOrientationQuaternion = self.orientationQuaternion()
+        direction = conjugation(baseForward, cameraOrientationQuaternion).asList()
+        dx, dy, dz = -speed*direction[1], -speed*direction[2], -speed*direction[3]
+        self.changePosition(dx, dy, dz)  
+    
+    def rotateRightAboutOrigin(self, rotation):
+        x, y, z, = self.getPosition()
+        w, ux, uy, uz = self.getOrientation()
+        newPosition = conjugation(Quaternion(0, x, y, z), Quaternion(cos(rotation/2), 0, sin(rotation/2), 0)).asList()
         
-    
+        newX, newY, newZ = newPosition[1:]
+        self.setPosition(newX, newY, newZ)
+        
+        newOrientation = qMult(Quaternion(w, ux, uy, uz), Quaternion(cos(rotation/2), 0, sin(rotation/2), 0)).asList()
+        newW, newUx, newUy, newUz = newOrientation
+        self.setOrientation(newW, newUx, newUy, newUz)

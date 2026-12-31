@@ -1,5 +1,6 @@
 from camera import Camera
 from render import Renderer
+from rendertaichi import RendererTaichi
 
 class WorldLocation:
     def __init__(self, model, origin=(0,0,0)):
@@ -29,7 +30,7 @@ class World:
             ]
         self.camera = Camera(position=(0, 5, 25), orientation=(1, 0, 0, 0))
         if renderer=="taichi":
-            pass
+            self.renderer = RendererTaichi(self.camera, *self.models)
         if renderer is None:    
             self.renderer = Renderer(self.camera, *self.models)
     
