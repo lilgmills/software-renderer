@@ -11,9 +11,9 @@ class Renderer:
         self.models = list(models)
         self.screen = Viewport()
         
-        self.lighting = Lighting(baseColor=(148, 15, 129))
+        self.lighting = Lighting()
         
-        self.framerate = 100
+        self.framerate = 60
         self.tick = 1000 // self.framerate
         
         # on_key_press(self.camera) returns an event handler which

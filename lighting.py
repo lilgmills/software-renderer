@@ -3,11 +3,9 @@ from normals import normal
 from math import sqrt
 
 class Lighting:
-    def __init__(self, baseColor=(173,22,152)):
-        self.baseColor = Color(*baseColor)
+    def __init__(self):
         self.lightDirection = (-sqrt(3)/3,sqrt(3)/3,sqrt(3)/3)
-        self.diffuseLightColor = Color(235,176,226)
-        self.specularHighlightColor = Color(255,255,255)
+        
         
 def interpolateColors(color1, color2, t):
     if(t < 0):
