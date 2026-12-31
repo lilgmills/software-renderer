@@ -24,6 +24,7 @@ class Renderer:
     
     def renderModelsToScreenCoordinates(self, models):
         for model in models:
+            model = model["object"]
             model.viewModel = self.convertWorldModelToViewSpace(model,
                                                                 vertices=model.worldModel.vertices)
             
@@ -66,15 +67,17 @@ class Renderer:
     def createDepthBufferForAllTris(self, models):
         allPrimitives = []
         for model in models:
-            for face, normal, center in zip(model.screenModel.faces,
-                                            model.screenModel.normals,
-                                            model.screenModel.centers):
+            faces = model["object"].screenModel.faces                           
+            normals = model["object"].screenModel.normals
+            centers = model["object"].screenModel.centers
+            for face, normal, center in zip(faces, normals, centers):
                 allPrimitives.append(
                     {
-                        "vertices" : model.screenModel.vertices,
+                        "vertices" : model["object"].screenModel.vertices,
                         "face" : face,
                         "normal" : normal,
                         "center" : center,
+                        "material" : model["material"]
                     }
                 )
         return allPrimitives
@@ -91,8 +94,12 @@ class Renderer:
         
         diffuseT = diffuseLightIntensity(primitive["normal"], self.lighting.lightDirection)
         
-        if(.8*(diffuseT + .25) < 0): surfaceColor = self.lighting.baseColor
-        else: surfaceColor = interpolateColors(self.lighting.baseColor, self.lighting.diffuseLightColor, .8*(diffuseT + .25))
+        def allowWideInterp(T):
+            return .8*(T + .25)
+        
+        wideT = allowWideInterp(diffuseT)
+        if(wideT < 0): surfaceColor = primitive["material"].ambient
+        else: surfaceColor = interpolateColors(primitive["material"].ambient, primitive["material"].diffuse, wideT)
 
         
         # Specular highlight
@@ -100,7 +107,7 @@ class Renderer:
         normalCenter = normalize([-x for x in centerPos])
                     
         specularT = specularLightIntensity(normalCenter, self.lighting.lightDirection, primitive["normal"])
-        if(specularT > 0): surfaceColor = interpolateColors(surfaceColor, self.lighting.specularHighlightColor, specularT**12)
+        if(specularT > 0): surfaceColor = interpolateColors(surfaceColor, primitive["material"].specular, specularT**primitive["material"].exponent)
         
         self.screen.tri(vertex1, vertex2, vertex3, faceColor=surfaceColor.x)
     
