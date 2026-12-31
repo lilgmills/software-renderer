@@ -1,3 +1,11 @@
+colorama==0.4.6
+dill==0.4.1
+markdown-it-py==4.4.0
+mdurl==0.1.2
+numpy==2.6.0
 pillow==13.0.0
+Pygments==2.21.1
 PyOpenGL==3.1.10
 PyOpenGL-accelerate==3.1.10
+rich==15.0.0
+taichi==1.7.4
